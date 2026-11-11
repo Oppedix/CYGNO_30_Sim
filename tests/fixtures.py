@@ -65,6 +65,8 @@ def campaign_fixture(root, model='cygno-300elj-v2', gas_bkg=False):
     rt.save(root/'geometry.json', geometry)
     components = V4_COMPONENTS if model == 'cygno-copper-cathode-v4' else COMPONENTS
     quantities = {name:dict(mass_kg=2., pieces=3, geometry_material='G4_Cu' if name == 'Cathode' else 'PMMA' if model in ('cygno-acrylic-v3','cygno-copper-cathode-v4') and name in ('GEMsPolyimide','CathodesPolyimide') else 'fixture') for name in components}
+    if model == 'cygno-copper-cathode-v4':
+        quantities['Vessel']['geometry_material'] = 'PMMA'
     (root/'quantities.tsv').write_text(f"# layout: {cfg['layout']}\n# detector-model: {model}\n# source-policy: uniform-volume-v1\n# geometry-hash: {env['geometry_hash']}\n# compiled-source-hash: {env['source_hash']}\n# provenance: synthetic fixture\ncomponent\tmass_kg\tpieces\tgeometry_material\n"+''.join(f'{name}\t2\t3\t{quantities[name]["geometry_material"]}\n' for name in components))
     if gas_bkg:
         gas_mass = 150e6*1e-6*.0015273872

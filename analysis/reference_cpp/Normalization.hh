@@ -98,7 +98,7 @@ inline Normalization ReadNormalization(const std::string& path) {
       if (result.activityUnits.at("Lens")!="Bq/piece")
         throw std::runtime_error("v4 lens normalization requires Bq/piece and actual placements");
       const std::map<std::string,double> activities{
-        {"U238",7.14798e-5},{"Th232",3.5885934e-6},{"K40",6.4466325e-5}};
+        {"U238",1.86e-5},{"Th232",9.338e-7},{"K40",1.6775e-5}};
       for (const auto& isotope : result.activities.at("Lens"))
         if (!activities.count(isotope.first) || activities.at(isotope.first)!=isotope.second)
           throw std::runtime_error("Changed v4 physical-lens activity");

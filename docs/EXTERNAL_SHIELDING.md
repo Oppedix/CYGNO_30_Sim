@@ -5,7 +5,7 @@ Implemented in the **single** `src/geometry/DetectorConstruction.cc` using share
 module dimensions, source-component masses and gas-copy maps are not duplicated
 under internal/external. The active detector has no CADMesh/STL importer.
 
-`--mode internal` (the default) constructs the exact previous unshielded detector.
+`--mode internal` (the default) constructs the shared unshielded detector.
 `--mode external` adds four copper shells by default. `--shield none` disables
 these four shells for the external control. `--shield copper20` with internal is
 rejected, preventing unmarked shielded internal campaigns. Options are parsed
@@ -16,10 +16,10 @@ vessel's outer half-size and both signs of the full occupied module envelope,
 plus **10 mm clearance**. The module envelope includes the external optics and
 sensors. The four adjacent World-daughter Boolean shells are
 `ExternalCu0..3`, innermost first, with inner half-sizes h+50i mm and outer
-half-sizes h+50(i+1) mm. Material is the same `G4_Cu` as the common vessel.
+half-sizes h+50(i+1) mm. Shield material is `G4_Cu`; the common vessel is PMMA.
 All six faces are closed. There are no intentional gaps between copper layers,
 and total nominal thickness normal to a flat face is 200 mm. Diagonal paths
-are longer. The previous 5 mm Cu vessel is additional detector material.
+are longer. The 5 mm PMMA vessel is additional detector material.
 
 | Layout | Inner cavity half-size [mm] | Outer shield half-size [mm] |
 |---|---|---|

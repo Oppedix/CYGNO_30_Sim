@@ -389,8 +389,9 @@ int main() {
         make_campaign(campaign,'cygno-11x7-v1','cygno-copper-cathode-v4')
         original=rt.read(campaign/'matrix.json')
         for index,(contribution,activity) in enumerate((('GEMsPolyimide_U238',.000296),
-                ('GEMsPolyimide_Th232',5.69e-5),('Lens_U238',4.72689e-4),
-                ('Lens_Th232',1.564101e-4),('Lens_K40',1.19133e-3),('extra-K',0))):
+                ('GEMsPolyimide_Th232',5.69e-5),('Vessel_U238',1.31e-7),
+                ('Vessel_Th232',3.4e-8),('Lens_U238',7.14798e-5),
+                ('Lens_Th232',3.5885934e-6),('Lens_K40',6.4466325e-5),('extra-K',0))):
             with self.subTest(contribution=contribution):
                 matrix=copy.deepcopy(original)
                 if contribution=='extra-K':

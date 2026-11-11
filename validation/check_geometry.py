@@ -97,7 +97,7 @@ def check(before_path, after_path, same_layout=False, profile='cygno-5x5x3-v1', 
             envelopes[module_id][0][i]=min(envelopes[module_id][0][i],lo[i])
             envelopes[module_id][1][i]=max(envelopes[module_id][1][i],hi[i])
         # A component must be wholly inside the cavity or wholly outside the
-        # vessel outer box. Thus no component crosses the common copper shell.
+        # vessel outer box. Thus no component crosses the common vessel shell.
         inside=all(lo[i] > vessel[a+'min']+5 and hi[i] < vessel[a+'max']-5 for i,a in enumerate('xyz'))
         outside=any(hi[i] < vessel[a+'min'] or lo[i] > vessel[a+'max'] for i,a in enumerate('xyz'))
         assert inside or outside, ('Vessel intersection',row['name'])

@@ -1,13 +1,13 @@
 # Known issues and scientific decisions
 
 The current model is `cygno-copper-cathode-v4` in both modes. The combined default has 22 internal material
-contributions (24 with optional gas). This assay-only update requires fresh
-internal campaigns because activity overrides are unsupported; external GPS
-transport does not need repeating for this change. The solid EFCu
+contributions (24 with optional gas). The 5 mm PMMA vessel requires a rebuilt application and fresh
+internal and external campaigns. The solid EFCu
 cathode fills the retained 60 µm envelope; GEMs alone retain PMMA50/Cu5 skins.
 The 500 mm gas volumes meet cathode and first GEM faces exactly.
 Lens activity uses physical-lens Bq/piece from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`;
-its 3.843 kg reference mass changes no Geant4 geometry or transport.
+its measured 1 kg per piece changes no lens geometry or transport.
+Mass source: “Lens mass  measured from cygno team”.
 See [geometry and masses](SINGLE_MODULE_GEOMETRY.md) and [assays](STUDY_SOURCES.md).
 Dated model qualifications below are historical evidence, not v4 rate validation.
 
@@ -26,7 +26,7 @@ software/analysis checks from incomplete transport qualification.
 | Component | Active implementation retained | Unresolved evidence |
 |---|---|---|
 | Field cage | 25 Cu bands/side, agreed 50% longitudinal coverage; shifted Boolean frames retain small transverse strip/gas and strip/support intersections | Transverse mechanical cross sections/alignment remain unverified |
-| Vessel | One common rectangular 5 mm copper shell, with no optical apertures; planar optics outside | Thesis prose describes 10 mm; physical enclosure/shielding paths unverified |
+| Vessel | One common rectangular 5 mm PMMA shell, with no optical apertures; planar optics outside | Thesis prose describes 10 mm; physical enclosure/shielding paths unverified |
 | Lens | Radius 10 mm, thickness 2 mm, SiO2-like transport | Thesis prose says diameter 10 mm, thickness 1 mm |
 | Sensor | Silicon 10.6×18.8×1 mm³ | Thesis prose gives 18.0 mm in one direction |
 
@@ -49,9 +49,9 @@ The new overlay/range figures change presentation only.
 The original Figure 7.5 production inputs/revision remain unresolved. Historical
 normalization TSVs and the historical Table 7.1 geometry are references; their
 old masses/model cannot normalize the updated detector. v4 retains
-selected Table 7.1 component activities, with SNO acrylic GEM U/Th limits
+selected Table 7.1 component activities, with SNO acrylic GEM and vessel U/Th limits
 (unreported K assumed zero and omitted) and Heraeus quartz lens activities per
-3.843 kg physical piece, without geometry/material changes, as detailed in [source provenance](STUDY_SOURCES.md).
+1 kg physical piece, as detailed in [source provenance](STUDY_SOURCES.md).
 Published Table 7.2's no-cut (10,400] value
 exceeds its >10 value; it remains a reference discrepancy, never a rate-tuning
 constraint.

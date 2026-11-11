@@ -13,7 +13,8 @@ Current internal v4 uses `cygno-copper-cathode-v4` and the matching
 in every aggregate and plot. See [gas provenance](../docs/GAS_BACKGROUNDS.md). Both pipelines preserve the matrix
 and record `normalization-scenario.json`. Lens activities are Bq/piece from
 `nEXO-1805.11142v2-table6.1-Heraeus-quartz`; use the actual lens count, never surrogate
-mass or another factor of 3.843 kg. New v4 transport is required for every job.
+mass or another mass factor. The conversion already uses 1 kg per physical lens
+(mass source: “Lens mass  measured from cygno team”). New v4 transport is required for every job.
 See [source provenance](../docs/STUDY_SOURCES.md) and
 [workflow commands](../internal/README.md).
 

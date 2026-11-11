@@ -17,20 +17,20 @@ The cathode envelope remains 500 × 800 × 0.060 mm. Internal radioactivity uses
 C14 and Rn222 gas contamination (24 contributions), with documented
 [optimistic assumptions](docs/GAS_BACKGROUNDS.md). Lens activity is **Bq/piece**, from
 `nEXO-1805.11142v2-table6.1-Heraeus-quartz`, normalized by actual lens placements.
-The 3.843 kg reference mass describes **one physical lens**; Geant4 lens geometry
+The measured mass is **1 kg per physical lens** (mass source:
+“Lens mass  measured from cygno team”); Geant4 lens geometry
 and transport remain unchanged. External gamma/neutron sources use this same
 detector with their separate physics and environmental normalization.
 
-The combined default uses SNO acrylic U/Th limits for GEM cores, with unreported
-K omitted under an optimistic zero assumption, and the Heraeus quartz lens assay.
-This changes radioactivity only; PMMA cores and SiO2 lens transport remain intact.
+The default vessel is a **5 mm PMMA shell** with its existing dimensions.
+It uses the same SNO acrylic U/Th limits as the GEM cores, with unreported K
+omitted under the same optimistic zero assumption. Lenses use the Heraeus
+quartz assay, converted once using 1 kg per piece; SiO2 lens transport is unchanged.
 
-**This assay update requires fresh internal campaigns in new directories.**
+**Rebuild and use fresh internal and external campaign directories for the PMMA vessel.**
 Stored matrices, fingerprints and checksums are immutable; neither analyzer has
-an activity override. External GPS campaigns do not use the internal assays and
-need no new transport for this substitution. Earlier detector models cannot be
-converted or resumed as v4. Historical reconstruction
-is isolated in the [model history](docs/history/DETECTOR_MODELS.md).
+an activity override. Historical reconstruction is isolated in the
+[model history](docs/history/DETECTOR_MODELS.md).
 
 ## Install and build the common application
 

@@ -1,12 +1,12 @@
 # C++ analysis ROOT compatibility, 2026-10-31
 
-**Current assay update (2026-11-05):** the only active default now has
-22 material contributions (24 with optional gas): SNO acrylic GEM U/Th,
-unreported GEM K omitted by optimistic assumption, and Heraeus quartz lens
-U/Th/K normalized per physical piece. See [current source specification](STUDY_SOURCES.md).
-The dated execution evidence below predates this assay update; its 23/25 counts
-and old lens values describe historical runs, not an active assay alternative.
-Fresh internal campaigns are required; old artifacts and checksums are preserved.
+The current default has **22 material contributions (24 with optional gas)**:
+SNO acrylic GEM cores and a **5 mm PMMA vessel**, with Heraeus quartz lens
+activities converted using **1 kg per physical piece**. Mass source:
+“Lens mass  measured from cygno team”. See [current sources](STUDY_SOURCES.md).
+Rebuild and use fresh internal/external campaigns for the PMMA vessel.
+The dated execution evidence below records earlier checks; it does not qualify
+this material configuration for production.
 
 Combined-assay checks executed on 2026-11-05: local ROOT 6.40.04 passes the
 96-test suite (four optional skips; constructed geometry enabled). The official

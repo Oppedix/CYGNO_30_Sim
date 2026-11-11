@@ -84,11 +84,11 @@
       "role": "provenance only; never applied to a layer"
     },
     "notes": [
-      "Current combined v4 assay default: SNO acrylic GEM cores and Heraeus quartz lens assay; transport materials and geometry unchanged.",
-      "GEM K is unreported: agreed optimistic zero assumption, contribution omitted, not measured zero.",
+      "Current v4 default: SNO acrylic GEM cores and 5 mm PMMA vessel, with Heraeus quartz lens assay at 1 kg per physical piece.",
+      "GEM and vessel K are unreported: agreed optimistic zero assumption, contributions omitted, not measured zero.",
       "EFCu U/Th applies to the entire Cathode mass; absent K is omitted, not measured zero.",
-      "Lens activities use 3.843 kg per physical piece, never the Geant4 surrogate mass.",
-      "No activity override/reweighting interface: updated internal campaigns require new output directories; stored matrices, fingerprints and checksums must not be edited.",
+      "Lens activities use 1 kg per physical piece; Lens mass  measured from cygno team; never the Geant4 surrogate mass.",
+      "PMMA vessel transport requires fresh internal/external campaigns in new directories; stored matrices, fingerprints and checksums must not be edited.",
       "Separate 300ELJ assays and cross-check retained solely as historical provenance."
     ],
     "pmma": {
@@ -180,7 +180,7 @@
       "core_transport": "PMMA, 1.190 g/cm3, 50 um; GEM only",
       "extension": "Cathode is one solid EFCu-assayed copper slab, 500 x 800 x 0.060 mm; no core or skins",
       "copper_K40": "omitted table x; not a measured zero",
-      "scope": "v3-to-v4 geometry transition requires fresh internal/external campaigns; this assay-only update requires fresh internal directories because no activity override is supported; external GPS normalization unchanged",
+      "scope": "PMMA vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported",
       "core_assay_source": "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
       "core_K40": "optimistic unmeasured zero assumption; omitted contribution"
     },
@@ -211,7 +211,8 @@
         "confidence_level": null
       },
       "confidence_basis": "Table 6.1: 90% CL flip-flop limits; section 6.1 assumes normally distributed errors",
-      "reference_mass_kg_per_piece": 3.843,
+      "reference_mass_kg_per_piece": 1.0,
+      "mass_source": "Lens mass  measured from cygno team",
       "specific_activity_Bq_kg": {
         "U238": 1.86e-05,
         "Th232": 9.338e-07,
@@ -221,14 +222,14 @@
         "K40": 1.22e-06
       },
       "activity_Bq_piece": {
-        "U238": 7.14798e-05,
-        "Th232": 3.5885934e-06,
-        "K40": 6.4466325e-05
+        "U238": 1.86e-05,
+        "Th232": 9.338e-07,
+        "K40": 1.6775e-05
       },
       "activity_uncertainty_Bq_piece": {
-        "K40": 4.68846e-06
+        "K40": 1.22e-06
       },
-      "normalization": "3.843 kg is the reference mass of ONE physical camera lens; converted once to Bq/piece, then multiplied only by actual lens placement count",
+      "normalization": "1 kg is the measured mass of ONE physical camera lens; converted once to Bq/piece, then multiplied only by actual lens placement count",
       "interpretation": "U/Th upper limits used as nominal values; K central measurement; secular equilibrium assumed for U/Th; assay uncertainty not propagated",
       "transport": "Geant4 SiO2 lens geometry, material, density and placements unchanged; no surrogate-mass rescaling",
       "limitation": "Exact optical grade of the Heraeus sample and equivalence to a finished CYGNO lens are not demonstrated; radioassay substitution only"
@@ -266,6 +267,40 @@
       "interpretation": "U/Th upper limits used as nominal values; secular equilibrium assumed, not established by chain-head NAA",
       "transport": "PMMA C5H8O2, 1.190 g/cm3, 50 um cores with 5 um copper skins; geometry and placements unchanged",
       "limitation": "Radioassay substitution only; no verified manufacturing change or CYGNO GEM batch qualification"
+    },
+    "vessel": {
+      "source": "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
+      "title": "Systematic study of trace radioactive impurities in candidate construction materials for EXO-200",
+      "citation": "D. S. Leonard et al., arXiv:0709.4524v2",
+      "url": "https://arxiv.org/abs/0709.4524v2",
+      "table": "3",
+      "row": 38,
+      "sample": "SNO acrylic; J. Boger et al. [19]",
+      "method": "NAA, imported SNO result [19]",
+      "U238": {
+        "pg_g": 1.1,
+        "upper_limit": true,
+        "confidence_level": 0.95
+      },
+      "Th232": {
+        "pg_g": 1.1,
+        "upper_limit": true,
+        "confidence_level": 0.95
+      },
+      "confidence_basis": "Leonard Table 3 caption states limits at 95% CL; row 38 is imported from [19], not a new EXO assay",
+      "activity_Bq_kg": {
+        "U238": 1.364e-05,
+        "Th232": 4.466e-06
+      },
+      "K40": {
+        "measured": false,
+        "reported": false,
+        "assumed_activity_Bq_kg": 0.0,
+        "basis": "agreed optimistic zero assumption; contribution omitted, not a measured zero"
+      },
+      "interpretation": "U/Th upper limits used as nominal values; secular equilibrium assumed, not established by chain-head NAA",
+      "transport": "PMMA C5H8O2, 1.190 g/cm3, closed 5 mm shell; dimensions and placement unchanged",
+      "limitation": "SNO acrylic assay assigned to the vessel; not a qualification of the installed CYGNO vessel batch"
     }
   },
   "seconds_per_year": 31536000,
@@ -496,10 +531,10 @@
       "id": "Vessel_U238",
       "component": "Vessel",
       "category": "Vessel",
-      "assay_material": "EFCu",
-      "activity": 1.31e-07,
+      "assay_material": "SNOAcrylic",
+      "activity": 1.364e-05,
       "activity_unit": "Bq/kg",
-      "activity_basis": "table-value",
+      "activity_basis": "upper-limit-used-as-value",
       "chain_start": {
         "name": "U238",
         "Z": 92,
@@ -510,16 +545,17 @@
       "chain_policy": "equilibrium",
       "equilibrium_daughters": [
         "Ra226"
-      ]
+      ],
+      "provenance": "Leonard-0709.4524v2-table3-row38-SNO-acrylic"
     },
     {
       "id": "Vessel_Th232",
       "component": "Vessel",
       "category": "Vessel",
-      "assay_material": "EFCu",
-      "activity": 3.4e-08,
+      "assay_material": "SNOAcrylic",
+      "activity": 4.466e-06,
       "activity_unit": "Bq/kg",
-      "activity_basis": "table-value",
+      "activity_basis": "upper-limit-used-as-value",
       "chain_start": {
         "name": "Th232",
         "Z": 90,
@@ -530,7 +566,8 @@
       "chain_policy": "equilibrium",
       "equilibrium_daughters": [
         "Th228"
-      ]
+      ],
+      "provenance": "Leonard-0709.4524v2-table3-row38-SNO-acrylic"
     },
     {
       "id": "Sensors_U238",
@@ -595,7 +632,7 @@
       "component": "Lens",
       "category": "Camera Lenses",
       "assay_material": "HeraeusQuartz",
-      "activity": 7.14798e-05,
+      "activity": 1.86e-05,
       "activity_unit": "Bq/piece",
       "activity_basis": "reference-physical-lens-per-piece",
       "chain_start": {
@@ -616,7 +653,7 @@
       "component": "Lens",
       "category": "Camera Lenses",
       "assay_material": "HeraeusQuartz",
-      "activity": 3.5885934e-06,
+      "activity": 9.338e-07,
       "activity_unit": "Bq/piece",
       "activity_basis": "reference-physical-lens-per-piece",
       "chain_start": {
@@ -637,7 +674,7 @@
       "component": "Lens",
       "category": "Camera Lenses",
       "assay_material": "HeraeusQuartz",
-      "activity": 6.4466325e-05,
+      "activity": 1.6775e-05,
       "activity_unit": "Bq/piece",
       "activity_basis": "reference-physical-lens-per-piece",
       "chain_start": {

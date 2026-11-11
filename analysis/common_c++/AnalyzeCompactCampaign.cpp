@@ -490,8 +490,12 @@ int main(int argc, char** argv) try {
         sourceIsotopes["GEMsPolyimide"] = {"U238","Th232"};
         const auto& lens = matrix["provenance"]["lens"];
         require(lens["source"].val() == "nEXO-1805.11142v2-table6.1-Heraeus-quartz" &&
-                number(lens["reference_mass_kg_per_piece"]) == 3.843,
+                number(lens["reference_mass_kg_per_piece"]) == 1.0 &&
+                lens["mass_source"].val() == "Lens mass  measured from cygno team",
                 "Missing physical-lens provenance");
+        require(matrix["provenance"]["vessel"]["source"].val() ==
+                    "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
+                "Missing SNO acrylic vessel provenance");
     }
     if (gasBkg) sourceIsotopes["Gas"] = {"C14","Rn222"};
     require(matrix["provenance"].has_child("gas") == gasBkg, "Gas provenance/flag mismatch");
@@ -548,6 +552,8 @@ int main(int argc, char** argv) try {
         }
         if (v4 && component == "Cathode")
             require(fields.at(columns.at("geometry_material")) == "G4_Cu", "v4 cathode must be copper");
+        if (v4 && component == "Vessel")
+            require(fields.at(columns.at("geometry_material")) == "PMMA", "v4 vessel must be PMMA");
         size_t usedMass = 0, usedPieces = 0;
         const auto& massText = fields.at(columns.at("mass_kg"));
         const auto& piecesText = fields.at(columns.at("pieces"));
@@ -620,8 +626,8 @@ int main(int argc, char** argv) try {
         componentUnits[component] = result.unit;
         require(result.unit == "Bq/kg" || result.unit == "Bq/piece", "Unsupported activity unit");
         result.activity = number(row["activity"]);
-        if (acrylic && (result.category == "GEMs" || result.category == "Cathodes")) {
-            const bool core = component == "GEMsPolyimide" || component == "CathodesPolyimide";
+        if (acrylic && (result.category == "GEMs" || result.category == "Cathodes" || (v4 && component == "Vessel"))) {
+            const bool core = component == "GEMsPolyimide" || component == "CathodesPolyimide" || component == "Vessel";
             const std::map<std::string,double> activities = core
                 ? (v4 ? std::map<std::string,double>{{"U238",1.364e-5},{"Th232",4.466e-6}}
                       : std::map<std::string,double>{{"U238",.000296},{"Th232",5.69e-5},{"K40",7.12e-5}})
@@ -639,7 +645,7 @@ int main(int argc, char** argv) try {
             require(result.unit == (perPiece ? "Bq/piece" : "Bq/kg"), "Wrong v4 activity unit");
             if (component == "Lens") {
                 const std::map<std::string,double> activities{
-                    {"U238",7.14798e-5},{"Th232",3.5885934e-6},{"K40",6.4466325e-5}};
+                    {"U238",1.86e-5},{"Th232",9.338e-7},{"K40",1.6775e-5}};
                 require(result.activity == activities.at(row["chain_start"]["name"].val()) &&
                         row["assay_material"].val() == "HeraeusQuartz" &&
                         row["activity_basis"].val() == "reference-physical-lens-per-piece" &&

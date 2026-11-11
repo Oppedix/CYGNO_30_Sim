@@ -19,9 +19,10 @@ Both use the same operation order:
 `activity * quantity * 60 * 60 * 24 * 365 / actual_generated_primaries`.
 Bq/kg uses constructed component kg; **Bq/piece uses actual placement count**.
 Lens and Resistors are per piece. Lens U/Th/K activities are exactly
-<7.14798e-5 / <3.5885934e-6 / (6.4466325 ± 0.468846)e-5 Bq/piece, from
-**`nEXO-1805.11142v2-table6.1-Heraeus-quartz`**. The retained reference mass of 3.843 kg is ONE
-physical lens, already included in those values. Never multiply by it again or
+<1.86e-5 / <9.338e-7 / (1.6775 ± 0.122)e-5 Bq/piece, from
+**`nEXO-1805.11142v2-table6.1-Heraeus-quartz`**. The measured mass of **1 kg per
+physical lens** is already included in those values (mass source:
+“Lens mass  measured from cygno team”). Never multiply by it again or
 use the Geant4 lens mass. Lens transport geometry remains unchanged.
 For planar 11×7, 308 actual lens placements enter normalization.
 

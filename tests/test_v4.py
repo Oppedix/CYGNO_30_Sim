@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from study import runtime as rt, simulate
 from study.source_matrix import (read_matrix, validate_matrix, validate_matrix_model,
-                                read_quantities, quantity_for, LENS_PROVENANCE, GEM_PROVENANCE, assay_activity)
+                                read_quantities, quantity_for, LENS_PROVENANCE, GEM_PROVENANCE, VESSEL_PROVENANCE, assay_activity)
 from analysis.common.normalization import scale_for
 
 MODEL = 'cygno-copper-cathode-v4'
@@ -24,14 +24,16 @@ class V4SpecificationTests(unittest.TestCase):
         self.assertEqual(len(matrix['contributions']),22)
         self.assertEqual(matrix['provenance']['lens'],LENS_PROVENANCE)
         self.assertEqual(LENS_PROVENANCE['source'],'nEXO-1805.11142v2-table6.1-Heraeus-quartz')
-        expected={'U238':('1.86e-5','7.14798e-5'), 'Th232':('9.338e-7','3.5885934e-6'),
-                  'K40':('1.6775e-5','6.4466325e-5')}
+        self.assertEqual(LENS_PROVENANCE['reference_mass_kg_per_piece'],1.)
+        self.assertEqual(LENS_PROVENANCE['mass_source'],'Lens mass  measured from cygno team')
+        expected={'U238':('1.86e-5','1.86e-5'), 'Th232':('9.338e-7','9.338e-7'),
+                  'K40':('1.6775e-5','1.6775e-5')}
         quantities={'Lens':dict(mass_kg=.512833584772,pieces=308)}
         for row in matrix['contributions']:
             self.assertNotIn(row['component'],('CathodesPolyimide','CathodesCopper'))
             if row['component']=='Lens':
                 specific,activity=expected[row['chain_start']['name']]
-                self.assertEqual(Decimal(specific)*Decimal('3.843'),Decimal(activity))
+                self.assertEqual(Decimal(specific)*Decimal('1'),Decimal(activity))
                 self.assertEqual(row['activity'],float(activity))
                 self.assertEqual(row['activity_unit'],'Bq/piece')
                 self.assertEqual(quantity_for(row,quantities),308)
@@ -39,7 +41,7 @@ class V4SpecificationTests(unittest.TestCase):
                 self.assertEqual(scale,row['activity']*308*60*60*24*365/100)
                 quantities['Lens']['mass_kg']*=1000
                 self.assertEqual(scale_for(row,quantities,100),scale)
-                for key,value in [('activity_unit','Bq/kg'),('activity',float(specific)),
+                for key,value in [('activity_unit','Bq/kg'),
                                   ('activity',row['activity']*3.843),('provenance','other')]:
                     bad=copy.deepcopy(matrix)
                     next(r for r in bad['contributions'] if r['id']==row['id'])[key]=value
@@ -62,21 +64,34 @@ class V4SpecificationTests(unittest.TestCase):
         matrix=read_matrix(rt.REPO/'config/study'/f'{MATRIX}.json')
         rows={r['id']:r for r in matrix['contributions']}
         self.assertNotIn('GEMsPolyimide_K40',rows)
+        self.assertNotIn('Vessel_K40',rows)
         self.assertEqual(matrix['provenance']['gem_core'],GEM_PROVENANCE)
+        self.assertEqual(matrix['provenance']['vessel'],VESSEL_PROVENANCE)
         for isotope in ('U238','Th232'):
             row=rows['GEMsPolyimide_'+isotope]
+            vessel=rows['Vessel_'+isotope]
+            self.assertEqual(vessel['assay_material'],'SNOAcrylic')
+            self.assertEqual(vessel['activity'],row['activity'])
+            self.assertEqual(vessel['provenance'],row['provenance'])
             self.assertAlmostEqual(row['activity'],assay_activity(isotope,1.1),places=18)
             self.assertTrue(GEM_PROVENANCE[isotope]['upper_limit'])
             self.assertEqual(GEM_PROVENANCE[isotope]['confidence_level'],.95)
             self.assertEqual(LENS_PROVENANCE[isotope]['confidence_level'],.90)
         self.assertFalse(GEM_PROVENANCE['K40']['measured'])
         self.assertEqual(GEM_PROVENANCE['K40']['assumed_activity_Bq_kg'],0.)
-        self.assertEqual(Decimal('.04')*Decimal('1e-6')*Decimal('30.5')*Decimal('3.843'),
+        self.assertEqual(Decimal('.04')*Decimal('1e-6')*Decimal('30.5')*Decimal('1'),
                          Decimal(str(LENS_PROVENANCE['activity_uncertainty_Bq_piece']['K40'])))
-        for section in ('gem_core','lens'):
+        for section in ('gem_core','vessel','lens'):
             bad=copy.deepcopy(matrix)
             bad['provenance'][section]['U238']['confidence_level']=.68
             with self.assertRaisesRegex(ValueError,'provenance'):validate_matrix(bad)
+        for mass,source in [(3.843,LENS_PROVENANCE['mass_source']),(1.,'unspecified')]:
+            bad=copy.deepcopy(matrix)
+            bad['provenance']['lens'].update(reference_mass_kg_per_piece=mass,mass_source=source)
+            with self.assertRaisesRegex(ValueError,'per-lens provenance'):validate_matrix(bad)
+        bad=copy.deepcopy(matrix)
+        next(r for r in bad['contributions'] if r['id']=='Vessel_U238')['activity']=1.31e-7
+        with self.assertRaisesRegex(ValueError,'activity'):validate_matrix(bad)
         for isotope,value in [('U238',.000296),('Th232',5.69e-5)]:
             bad=copy.deepcopy(matrix)
             next(r for r in bad['contributions'] if r['id']=='GEMsPolyimide_'+isotope)['activity']=value
@@ -170,6 +185,8 @@ class V4GeometryTests(unittest.TestCase):
                     self.assertAlmostEqual(float(rows['Cathode']['mass_kg']),count*.4*60e-6*8960,places=10)
                     self.assertAlmostEqual(float(rows['Cathode']['volume_mm3']),count*500*800*.060,places=7)
                     self.assertEqual(rows['GEMsPolyimide']['geometry_material'],'PMMA')
+                    self.assertEqual(rows['Vessel']['geometry_material'],'PMMA')
+                    self.assertAlmostEqual(float(rows['Vessel']['density_g_cm3']),1.190)
                     self.assertAlmostEqual(float(rows['GEMsPolyimide']['mass_kg']),6*count*.0238,places=10)
                     for row in rows.values():
                         self.assertAlmostEqual(float(row['volume_mm3'])*float(row['density_g_cm3'])*1e-6,
@@ -183,8 +200,15 @@ class V4GeometryTests(unittest.TestCase):
                 cathodes=[r for r in new if r['logical']=='Cathode']
                 self.assertEqual(len(cathodes),count)
                 self.assertTrue(all(abs(float(r['zmax'])-.030)<1e-12 for r in cathodes))
-                self.assertEqual([r for r in old if r['logical'] not in ('CathodesPolyimide','CathodesCopper')],
-                                 [r for r in new if r['logical']!='Cathode'])
+                self.assertEqual([r for r in old if r['logical'] not in ('CathodesPolyimide','CathodesCopper','Vessel')],
+                                 [r for r in new if r['logical'] not in ('Cathode','Vessel')])
+                old_vessel=exports['internal','cygno-acrylic-v3']['Vessel']
+                vessel=exports['internal',MODEL]['Vessel']
+                self.assertEqual(vessel['volume_mm3'],old_vessel['volume_mm3'])
+                self.assertAlmostEqual(float(vessel['mass_kg'])/float(old_vessel['mass_kg']),1.190/8.96)
+                old_wall=next(r for r in old if r['logical']=='Vessel')
+                new_wall=next(r for r in new if r['logical']=='Vessel')
+                self.assertEqual(old_wall | {'material':'PMMA'},new_wall)
                 self.assertEqual(exports['internal','cygno-acrylic-v3']['Lens'],exports['internal',MODEL]['Lens'])
 
 if __name__=='__main__':unittest.main()

@@ -16,10 +16,11 @@ legend, total, full/zoom figure and all four contribution/category cutflows.
 Normalization uses each source activity times total constructed sensitive-gas
 kg; the gas mixture and Rn stop-before-Pb210 contract are validated.
 No analysis flag is needed. See [gas science and limitations](../../docs/GAS_BACKGROUNDS.md). It checks EFCu cathode/Cu-skin
-and SNO acrylic GEM-core activities, Bq/piece lens values and provenance, PMMA GEM transport and
-copper cathode quantities. Lens scales are exact matrix Bq/piece × actual lens
-placements × 31536000 / generated primaries. The reference 3.843 kg physical lens
-mass has already been used once in the conversion and is never applied here.
+and SNO acrylic GEM-core/vessel activities, Bq/piece lens values and provenance,
+PMMA GEM/vessel transport and copper cathode quantities. Lens scales are exact matrix Bq/piece × actual lens
+placements × 31536000 / generated primaries. The measured 1 kg per physical lens
+has already been used once in the conversion and is never applied here.
+Mass source: “Lens mass  measured from cygno team”.
 
 The original matrix is embedded verbatim under `provenance/`, including
 `nEXO-1805.11142v2-table6.1-Heraeus-quartz`. A separate `normalization-scenario.json`

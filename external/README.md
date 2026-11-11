@@ -3,8 +3,9 @@
 An independent workflow using the [common Geant4 build](../README.md), geometry
 and materials. Both modes default to **`cygno-copper-cathode-v4`**: one solid
 copper cathode with the unchanged 60 µm envelope; only GEMs have 50 µm PMMA
-cores and 5 µm copper skins. New physics requires new transport and new campaign
-directories; old campaigns cannot resume as v4. External gamma/neutron transport
+cores and 5 µm copper skins. The common vessel is **PMMA at 1.190 g/cm³**,
+with closed **5 mm walls** and unchanged dimensions. Rebuild and use fresh
+external transport campaigns for this material configuration. External gamma/neutron transport
 uses GPS sources only and never schedules internal radioactive components.
 Default shielding is **20 cm Cu in four adjacent 5 cm closed layers**.
 The supplied Hall C gamma and neutron inputs are explicit **proxy scenarios**,

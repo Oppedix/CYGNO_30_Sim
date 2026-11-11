@@ -13,14 +13,12 @@ the saved scenario. See [gas science and commands](../../docs/GAS_BACKGROUNDS.md
 
 ## Cluster entry point
 
-The combined SNO-acrylic/Heraeus-quartz assay replaces the existing v4 default
-in place. Existing complete v4 transport is geometrically compatible in principle,
-but the saved matrix is part of its fingerprints/checksums; neither analyzer
-accepts an activity override. Use new internal campaign/output directories.
-Never edit old snapshots or remove their GEM K jobs. Rebuild to refresh the
-compiled-source fingerprint after updating the checkout. External GPS transport
-is unaffected. `condor/submit_replicas.sh` submits external replicas only; it
-cannot substitute for the internal wrapper below.
+The current v4 default has a **5 mm PMMA vessel** with the GEM cores’ SNO acrylic
+assay, and lens normalization using **1 kg per physical piece**. Rebuild and use
+fresh internal and external output directories for the vessel transport change.
+Keep stored matrices, fingerprints and checksums intact.
+`condor/submit_replicas.sh` submits external replicas only; use the internal
+wrapper below for component radioactivity.
 
 First select the [private Linux setup](../../docs/SETUP.md#private-linux-simulation-environment)
 or the [CNAF setup](../../docs/SETUP.md#cnaf-analysis-worker). On the execution
@@ -45,7 +43,7 @@ cmake -S . -B "$CYGNO_BUILD" -DCMAKE_BUILD_TYPE=Release \
   -DWITH_GEANT4_UIVIS=OFF -DCYGNO_BUILD_ANALYSIS=OFF -DBUILD_TESTING=OFF \
   -DGeant4_DIR="$Geant4_DIR"
 cmake --build "$CYGNO_BUILD" --target rdecay01 geometry_quantities --parallel
-export CYGNO_CAMPAIGN=internal-v4-assay-20261105-smoke-NEW
+export CYGNO_CAMPAIGN=internal-v4-pmma-lens1kg-20261111-smoke-NEW
 export CYGNO_CONFIG="$CYGNO_SRC/internal/config/study/cygno-11x7-v4.json"
 export CYGNO_PRIMARIES=2
 export CYGNO_JOBS=1
@@ -59,7 +57,7 @@ After qualification, production in a fresh campaign:
 ```bash
 # Directory: $CYGNO_SRC, same allocation/environment; one CPU for CYGNO_JOBS=1.
 cd "$CYGNO_SRC"
-export CYGNO_CAMPAIGN=internal-v4-assay-20261105-production-NEW
+export CYGNO_CAMPAIGN=internal-v4-pmma-lens1kg-20261111-production-NEW
 export CYGNO_PRIMARIES=10000000
 bash internal/cluster/run.sh --mode production --archive
 ```
@@ -159,10 +157,11 @@ optional topology cuts are specified in [ANALYSIS](ANALYSIS.md).
 The last tracked ion label (`Nucleus`) is not guaranteed per-hit ancestry.
 Published tables are comparisons, never normalization targets.
 
-The earlier v3-to-v4 geometry transition changed transport for **all** source
-components crossing the solid copper cathode. This assay update retains that
-geometry. Lens activity is Bq/piece from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`;
-3.843 kg describes one physical lens and is already included in the activity. Do not replace `matrix.json`, relabel manifests or disable
+The current vessel is a 5 mm PMMA shell using the GEM cores’ SNO acrylic assay.
+Rebuild and use fresh internal/external campaigns for this transport material.
+Lens activity is Bq/piece from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`;
+1 kg per physical lens is already included in the activity.
+Mass source: “Lens mass  measured from cygno team”. Do not replace `matrix.json`, relabel manifests or disable
 identity/checksum/preflight gates to reuse historical data. Both analyses retain the
 simulation matrix and a separate normalization-scenario descriptor; see
 [source provenance](STUDY_SOURCES.md).

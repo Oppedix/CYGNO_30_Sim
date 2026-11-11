@@ -349,8 +349,8 @@ void DetectorConstruction::BuildVessel()
   auto* inner = new G4Box("VesselOuterShape",half.x()-fVesselWidth,
                          half.y()-fVesselWidth,half.z()-fVesselWidth);
   auto* solid = new G4SubtractionSolid("Vessel",outer,inner);
-  // The old label said PMMA; the actual material has always been copper.
-  auto* logical = new G4LogicalVolume(solid,fMaterials.copper,"Vessel");
+  auto* logical = new G4LogicalVolume(solid,
+      cygno::simulation::copperCathode ? fMaterials.pmma : fMaterials.copper,"Vessel");
   logical->SetVisAttributes(SolidColour(G4Colour(1,1,1,0.0)));
   fPhysicVessel = new G4PVPlacement(nullptr,{},logical,"Vessel",fWorldLogical,true,0);
   fMassMap["Vessel"] += logical->GetMass();

@@ -6,15 +6,16 @@ An independent workflow using the [common Geant4 build](../README.md).
 `--gas-bkg yes` adds **C14 and Rn222** (24 contributions;
 `cygno-radioassay-v4-gas-v1`). Both are optimistic extrapolations, not CYGNO
 measurements; see [gas assumptions, normalization and commands](../docs/GAS_BACKGROUNDS.md). Lens activity is Bq/piece
-from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`: the reference mass is 3.843 kg for
+from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`: the measured mass is 1 kg for
 **one physical lens**, converted once, then multiplied by actual lens count.
 Geant4 lens transport is unchanged. `uniform-volume-v1` and chain controls remain.
 **Every v4 contribution needs new transport in a new campaign directory.**
 Old results and manifests retain their original identities.
 
-The only active default combines SNO acrylic GEM U/Th limits (unreported K
-omitted under an optimistic zero assumption) and Heraeus quartz lens U/Th/K.
-Geometry is unchanged. Fresh internal output directories are required: existing
+The default combines SNO acrylic U/Th limits for GEM cores and the **5 mm PMMA
+vessel** (unreported K omitted under an optimistic zero assumption), and Heraeus
+quartz lens U/Th/K. Lens mass source: “Lens mass  measured from cygno team”.
+Vessel dimensions and lens transport are unchanged. Fresh internal output directories are required: existing
 campaign matrices, fingerprints and checksums cannot be edited or reweighted
 through the current CLI. Rebuild after updating the checkout so compiled-source
 fingerprints match. See [source provenance](../docs/STUDY_SOURCES.md).

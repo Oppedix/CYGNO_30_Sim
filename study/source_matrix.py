@@ -92,7 +92,8 @@ ACRYLIC_COMPONENTS = COMPONENTS | {
 }
 V4_COMPONENTS = {k: v for k, v in ACRYLIC_COMPONENTS.items()
                  if k not in ('CathodesPolyimide', 'CathodesCopper')} | {'Cathode': ('EFCu', 'Cathodes'),
-                     'GEMsPolyimide': ('SNOAcrylic', 'GEMs'), 'Lens': ('HeraeusQuartz', 'Camera Lenses')}
+                     'GEMsPolyimide': ('SNOAcrylic', 'GEMs'), 'Vessel': ('SNOAcrylic', 'Vessel'),
+                     'Lens': ('HeraeusQuartz', 'Camera Lenses')}
 GEM_ACTIVITIES = {'U238': 1.364e-5, 'Th232': 4.466e-6}
 GEM_PROVENANCE = {
     'source': 'Leonard-0709.4524v2-table3-row38-SNO-acrylic',
@@ -110,7 +111,11 @@ GEM_PROVENANCE = {
     'transport': 'PMMA C5H8O2, 1.190 g/cm3, 50 um cores with 5 um copper skins; geometry and placements unchanged',
     'limitation': 'Radioassay substitution only; no verified manufacturing change or CYGNO GEM batch qualification',
 }
-LENS_ACTIVITIES = {'U238': 7.14798e-5, 'Th232': 3.5885934e-6, 'K40': 6.4466325e-5}
+VESSEL_PROVENANCE = GEM_PROVENANCE | {
+    'transport': 'PMMA C5H8O2, 1.190 g/cm3, closed 5 mm shell; dimensions and placement unchanged',
+    'limitation': 'SNO acrylic assay assigned to the vessel; not a qualification of the installed CYGNO vessel batch',
+}
+LENS_ACTIVITIES = {'U238': 1.86e-5, 'Th232': 9.338e-7, 'K40': 1.6775e-5}
 LENS_PROVENANCE = {
     'source': 'nEXO-1805.11142v2-table6.1-Heraeus-quartz',
     'title': 'nEXO Pre-Conceptual Design Report',
@@ -122,12 +127,13 @@ LENS_PROVENANCE = {
     'K40': {'natural_K_ppb': .55, 'uncertainty_ppb': .04, 'upper_limit': False,
             'uncertainty_basis': 'published normally distributed measurement error', 'confidence_level': None},
     'confidence_basis': 'Table 6.1: 90% CL flip-flop limits; section 6.1 assumes normally distributed errors',
-    'reference_mass_kg_per_piece': 3.843,
+    'reference_mass_kg_per_piece': 1.0,
+    'mass_source': 'Lens mass  measured from cygno team',
     'specific_activity_Bq_kg': {'U238': 1.86e-5, 'Th232': 9.338e-7, 'K40': 1.6775e-5},
     'specific_activity_uncertainty_Bq_kg': {'K40': 1.22e-6},
     'activity_Bq_piece': LENS_ACTIVITIES,
-    'activity_uncertainty_Bq_piece': {'K40': 4.68846e-6},
-    'normalization': '3.843 kg is the reference mass of ONE physical camera lens; converted once to Bq/piece, then multiplied only by actual lens placement count',
+    'activity_uncertainty_Bq_piece': {'K40': 1.22e-6},
+    'normalization': '1 kg is the measured mass of ONE physical camera lens; converted once to Bq/piece, then multiplied only by actual lens placement count',
     'interpretation': 'U/Th upper limits used as nominal values; K central measurement; secular equilibrium assumed for U/Th; assay uncertainty not propagated',
     'transport': 'Geant4 SiO2 lens geometry, material, density and placements unchanged; no surrogate-mass rescaling',
     'limitation': 'Exact optical grade of the Heraeus sample and equivalence to a finished CYGNO lens are not demonstrated; radioassay substitution only',
@@ -148,7 +154,7 @@ V4_LAYERS = HISTORICAL_LAYERS | {
     'core_K40': 'optimistic unmeasured zero assumption; omitted contribution',
     'core_transport': 'PMMA, 1.190 g/cm3, 50 um; GEM only',
     'extension': 'Cathode is one solid EFCu-assayed copper slab, 500 x 800 x 0.060 mm; no core or skins',
-    'scope': 'v3-to-v4 geometry transition requires fresh internal/external campaigns; this assay-only update requires fresh internal directories because no activity override is supported; external GPS normalization unchanged',
+    'scope': 'PMMA vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported',
 }
 PMMA_ACTIVITIES = {'U238': 9.05e-6, 'Th232': 5.05e-6, 'K40': 71.2e-6}
 RESISTOR_ASSAY = {'U238': [4.30, .20], 'Th232': [2.00, .16], 'K40': [7.90, .20]}
@@ -275,6 +281,7 @@ def validate_matrix(matrix, *, historical=False):
         require(provenance.get('historical_layers') == HISTORICAL_LAYERS, 'Missing/changed v3 layer provenance')
     if v4:
         require(provenance.get('gem_core') == GEM_PROVENANCE, 'Missing/changed SNO acrylic provenance')
+        require(provenance.get('vessel') == VESSEL_PROVENANCE, 'Missing/changed SNO acrylic vessel provenance')
         require(provenance.get('lens') == LENS_PROVENANCE, 'Missing/changed per-lens provenance')
         require(provenance.get('v4_layers') == V4_LAYERS, 'Missing/changed v4 layer provenance')
     rows = matrix.get('contributions', [])
@@ -303,8 +310,8 @@ def validate_matrix(matrix, *, historical=False):
                              else PMMA_ACTIVITIES[isotope] if material == 'RadiopurePMMA'
                              else resistor_activity(isotope) if material == 'CompletedMBNLResistor'
                              else RETAINED_ACTIVITIES[material].get(isotope))
-        if v4 and component == 'GEMsPolyimide':
-            require(row.get('provenance') == GEM_PROVENANCE['source'], 'Wrong GEM core source')
+        if v4 and material == 'SNOAcrylic':
+            require(row.get('provenance') == GEM_PROVENANCE['source'], 'Wrong SNO acrylic source')
         if v4 and component == 'Lens':
             require(row.get('provenance') == LENS_PROVENANCE['source'], 'Wrong lens source')
         require(expected_activity is not None and row['activity'] == expected_activity, 'Wrong nominal assay activity')
@@ -378,6 +385,8 @@ def read_quantities(path, *, layout, model, geometry_hash, gas_bkg=False):
             require(row['geometry_material'] == 'PMMA', 'Acrylic core transport must be PMMA')
         if model == 'cygno-copper-cathode-v4' and component == 'Cathode':
             require(row['geometry_material'] == 'G4_Cu', 'v4 cathode transport must be copper')
+        if model == 'cygno-copper-cathode-v4' and component == 'Vessel':
+            require(row['geometry_material'] == 'PMMA', 'v4 vessel transport must be PMMA')
         result[component] = dict(mass_kg=mass, pieces=pieces, geometry_material=row['geometry_material'])
     require(result.keys() == components.keys(), 'Incomplete constructed quantities')
     return result

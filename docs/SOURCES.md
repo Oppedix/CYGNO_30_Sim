@@ -41,8 +41,9 @@ gas contributions using `GasVolume` placements and total sensitive-gas mass.
 See [gas provenance](GAS_BACKGROUNDS.md) for C14 conversion, Rn short-chain
 termination before Pb210, assumptions and limitations.
 EFCu U/Th applies to the entire `Cathode` mass; SNO acrylic U/Th upper limits apply only to
-GEM cores; unreported K is optimistically assumed zero and its job is omitted. Lenses use exact Bq/piece values from
-`nEXO-1805.11142v2-table6.1-Heraeus-quartz`: 3.843 kg is ONE physical lens, converted
+GEM cores and the 5 mm PMMA vessel; unreported K is optimistically assumed
+zero and those jobs are omitted. Lenses use exact Bq/piece values from
+`nEXO-1805.11142v2-table6.1-Heraeus-quartz`: 1 kg is ONE physical lens (mass source: “Lens mass  measured from cygno team”), converted
 once; normalize by actual placements without changing lens transport.
 [STUDY_SOURCES.md](STUDY_SOURCES.md) specifies activities and assumptions.
 
