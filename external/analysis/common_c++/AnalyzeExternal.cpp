@@ -87,7 +87,7 @@ int main(int argc,char** argv) try {
   const int requested=integer(cfg["primaries"]);require(requested>0,"Invalid event count");
   const auto layout=cfg["layout"].val();
   require(layout=="legacy-25x3" || layout=="cygno-11x7-v1" || layout=="cygno-5x5x3-v1","Unknown layout");
-  require(cfg["shield"].val()=="none" || cfg["shield"].val()=="copper20","Unknown shield");
+  require(cfg["shield"].val()=="none" || cfg["shield"].val()=="copper20" || cfg["shield"].val()=="water-tank","Unknown shield");
   require(cfg["particle"].val()=="gamma" || cfg["particle"].val()=="neutron","Unknown primary");
   const auto attempt=inside(source,c["attempt"].val());const auto data=inside(attempt,c["data_path"].val());
   auto attemptRecord=json(attempt/"manifest.json");

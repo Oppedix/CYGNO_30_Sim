@@ -7,7 +7,7 @@ Build it once; choose the workflow at run time.
 |---|---|---|
 | **Common** | Geant4 application, geometry, materials, CAD/reference context and shared technical documentation | [Setup and build](docs/SETUP.md), [module geometry](docs/SINGLE_MODULE_GEOMETRY.md), [layouts](docs/LAYOUT.md), [shielding](docs/EXTERNAL_SHIELDING.md) |
 | **Internal** | Component radioactivity; **v4** | [Internal guide](internal/README.md) |
-| **External** | LNGS gamma/neutron proxy scenarios with **Cu20** shielding | [External guide](external/README.md) |
+| **External** | LNGS hall gamma (and neutron) proxy scenarios; detector in a **water tank** by default, 20 cm copper box with `--shield copper20` | [External guide](external/README.md) |
 
 The active detector uses analytical Geant4 solids, not an imported CAD detector.
 Both modes default to **`cygno-copper-cathode-v4`**: one solid EFCu cathode

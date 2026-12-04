@@ -59,7 +59,7 @@ DetectorConstruction::DetectorConstruction(geo::LayoutId layout)
 {
   auto half = fLayoutProfile.worldHalfSize;
   if (cygno::simulation::external) {
-    const double extent=geo::SourceRadiusMm(fLayoutProfile)+100.;
+    const double extent=geo::SourceRadiusMm(fLayoutProfile,cygno::simulation::shield)+100.;
     half={std::max(half.x,extent),std::max(half.y,extent),std::max(half.z,extent)};
   }
   fWorldSize_x = 2*half.x*mm;
@@ -92,7 +92,8 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   BuildVessel();
   BuildOptics();
   BuildSensitiveGasVolumes();
-  if (cygno::simulation::shielded) BuildShielding();
+  if (cygno::simulation::shield == "copper20") BuildShielding();
+  if (cygno::simulation::shield == "water-tank") BuildWaterTank();
   fPhysVolStore = G4PhysicalVolumeStore::GetInstance();
   for (const auto& entry : fMassMap)
     G4cout << "Mass of: " << entry.first << " = " << G4BestUnit(entry.second,"Mass") << G4endl;
@@ -368,6 +369,20 @@ void DetectorConstruction::BuildShielding()
     logical->SetVisAttributes(SolidColour(G4Colour(.7,.4,.15,.15)));
     new G4PVPlacement(nullptr,{},logical,name,fWorldLogical,false,layer);
   }
+}
+
+void DetectorConstruction::BuildWaterTank()
+{
+  const auto h=geo::ShieldInnerHalfSize(fLayoutProfile);
+  auto* tank=new G4Tubs("WaterTankCylinder",0,geo::waterTankRadiusMm*mm,geo::waterTankHalfHeightMm*mm,0,360*deg);
+  // Tank-local z becomes world y after the placement rotation, so the cavity is given as (x, z, y).
+  auto* cavity=new G4Box("WaterTankCavity",h.x*mm,h.z*mm,h.y*mm);
+  auto* solid=new G4SubtractionSolid("WaterTank",tank,cavity);
+  auto* logical=new G4LogicalVolume(solid,G4NistManager::Instance()->FindOrBuildMaterial("G4_WATER"),"WaterTank");
+  logical->SetVisAttributes(SolidColour(G4Colour(.2,.45,1.,.15)));
+  auto* rotation=new G4RotationMatrix;
+  rotation->rotateX(90*deg);
+  new G4PVPlacement(rotation,{},logical,"WaterTank",fWorldLogical,false,0);
 }
 
 void DetectorConstruction::BuildOptics()

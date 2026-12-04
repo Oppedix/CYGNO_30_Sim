@@ -35,10 +35,11 @@ def records():
                               (0,2,'F19',.001,1),(1,1,'gamma',0,0),(2,1,'proton',.4,0),(3,1,'e-',1.,0)]]
 
 
-def fixture(folder,mode='both',layout='cygno-11x7-v1',model='cygno-acrylic-v3',particle='gamma'):
+def fixture(folder,mode='both',layout='cygno-11x7-v1',model='cygno-acrylic-v3',particle='gamma',shield=None):
     folder.mkdir();attempt=folder/'attempt-0002';attempt.mkdir()
     config=CONFIG if particle=='gamma' else rt.REPO/'external/config/hall-c-neutron-wulandari-proxy.json'
     cfg=load(config)|dict(primaries=5,output_mode=mode,layout=layout)
+    if shield:cfg['shield']=shield
     if model is None:cfg.pop('model') # original pre-model v2 campaign
     else:cfg['model']=model
     actual_model=cfg.get('model','cygno-300elj-v2')
@@ -99,6 +100,8 @@ class ExternalTests(unittest.TestCase):
     def test_config_and_flux_conventions(self):
         cfg=load(CONFIG)
         self.assertEqual(cfg['model'],'cygno-copper-cathode-v4')
+        self.assertEqual(cfg['shield'],'water-tank')
+        for shield in ('water-tank','copper20','none'):self.assertEqual(validate(cfg|dict(shield=shield))['shield'],shield)
         missing=cfg.copy();missing.pop('model')
         with self.assertRaises(ValueError):validate(missing)
         self.assertEqual(validate(missing,historical=True),missing)
@@ -116,7 +119,7 @@ class ExternalTests(unittest.TestCase):
         for cfg,name in [(cfg,'gamma.mac'),(n,'neutron.mac')]:
             self.assertEqual((rt.REPO/'external/macros'/name).read_text().split('\n',1)[1],macro(cfg))
         cfg=load(CONFIG)
-        for key,value in [('model','unknown'),('primaries',0),('id','../bad'),('scientific_status','proxy\n/run/beamOn 1'),('flux_cm2_s',float('nan')),('flux_convention','unknown'),('energy_edges_MeV',[2,1]),('bin_probabilities',[1,1])]:
+        for key,value in [('model','unknown'),('primaries',0),('id','../bad'),('scientific_status','proxy\n/run/beamOn 1'),('flux_cm2_s',float('nan')),('flux_convention','unknown'),('energy_edges_MeV',[2,1]),('bin_probabilities',[1,1]),('shield','water')]:
             with self.subTest(key=key),self.assertRaises(ValueError):validate(cfg|{key:value})
 
     def test_raw_compact_parity_and_empty_primary_denominator(self):
@@ -175,6 +178,7 @@ class ExternalTests(unittest.TestCase):
                     folder=cwd/'outfiles_V2';folder.mkdir();(folder/'compact.root').write_bytes(b'fixture')
                     if len(calls)==1:raise ValueError('synthetic transport failure')
                 self.assertEqual(command[-2:],['--model',args.model or cfg['model']])
+                if label!='geometry':self.assertEqual(command[command.index('--shield')+1],args.shield or 'water-tank')
                 return transport_text
             with patch.object(rt,'invoke',side_effect=invoke),patch.object(rt,'source_state',return_value={'files_sha256':{}}), \
                  patch.object(rt,'dataset_state',return_value={}),patch.object(rt,'compiled_source_hash',return_value='fixture'):
@@ -192,6 +196,12 @@ class ExternalTests(unittest.TestCase):
                 args.model=None
                 args.primaries=6
                 with self.assertRaises(ValueError):run(args)
+                args.primaries=None;args.shield='copper20'  # copper still selectable, but only in a new campaign
+                with self.assertRaises(ValueError):run(args)
+                args.output=root/'copper-campaign';args.retry_failed=False;calls.clear()
+                with self.assertRaises(ValueError):run(args)  # first synthetic transport fails again
+                args.retry_failed=True;self.assertEqual(run(args),0)
+                self.assertEqual(rt.read(args.output/'campaign.json')['identity']['config']['shield'],'copper20')
 
     def test_production_accumulator_retains_resumed_recoils(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,14 +231,14 @@ class ExternalRootTests(unittest.TestCase):
     def tearDownClass(cls):cls.tmp.cleanup()
 
     def test_native_root_matches_python_and_rejects_mixed_identity(self):
-        cases=[('legacy-25x3','compact',None,'gamma'),
-               ('cygno-11x7-v1','both','cygno-acrylic-v3','gamma'),
-               ('cygno-5x5x3-v1','compact','cygno-300elj-v2','gamma')]
-        cases += [('cygno-11x7-v1',mode,'cygno-copper-cathode-v4',particle)
+        cases=[('legacy-25x3','compact',None,'gamma','copper20'),
+               ('cygno-11x7-v1','both','cygno-acrylic-v3','gamma',None),
+               ('cygno-5x5x3-v1','compact','cygno-300elj-v2','gamma','copper20')]
+        cases += [('cygno-11x7-v1',mode,'cygno-copper-cathode-v4',particle,None)
                   for mode in ('compact','both') for particle in ('gamma','neutron')]
-        for layout,mode,model,particle in cases:
-            with self.subTest(layout=layout,mode=mode,model=model,particle=particle),tempfile.TemporaryDirectory() as tmp:
-                root=Path(tmp);c,data,_,_=fixture(root/'campaign',mode,layout,model,particle)
+        for layout,mode,model,particle,shield in cases:
+            with self.subTest(layout=layout,mode=mode,model=model,particle=particle,shield=shield),tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp);c,data,_,_=fixture(root/'campaign',mode,layout,model,particle,shield)
                 python=analyze(root/'campaign',root/'python')
                 result=subprocess.run([str(self.exe),str(root/'campaign'),str(root/'cpp')],capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stderr)
@@ -239,6 +249,7 @@ class ExternalRootTests(unittest.TestCase):
                         self.assertAlmostEqual(float(row['annual_events']),n*python['scale_per_year'],delta=max(1e-12,abs(n*python['scale_per_year'])*1e-14))
                 for name in ('spectra.png','spectra.pdf','analysis.root','summary.txt'):
                     self.assertGreater((root/'cpp'/name).stat().st_size,0)
+                self.assertIn('\nshield='+c['identity']['config']['shield']+'\n',(root/'cpp/summary.txt').read_text())
                 c['identity']['config']['shield']='none';rt.save(root/'campaign/campaign.json',c)
                 result=subprocess.run([str(self.exe),str(root/'campaign'),str(root/'invalid')],capture_output=True)
                 self.assertNotEqual(result.returncode,0)

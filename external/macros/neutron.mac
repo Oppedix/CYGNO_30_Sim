@@ -1,4 +1,4 @@
-# From a new working directory: rdecay01 /absolute/path/to/this.mac 1 --mode external --layout cygno-11x7-v1 --output-mode compact
+# From a new working directory: rdecay01 /absolute/path/to/this.mac 1 --mode external --shield copper20 --layout cygno-11x7-v1 --output-mode compact
 # External source: hall-c-neutron-wulandari-proxy
 # scenario; not a validated site prediction
 /run/verbose 0

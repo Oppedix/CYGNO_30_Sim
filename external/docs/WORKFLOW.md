@@ -4,6 +4,9 @@ Start with the [External guide](../README.md) for smoke, production and analysis
 [common setup](../../docs/SETUP.md) owns cloning, activation and the single
 Geant4 build. The runner uses Python's standard library and invokes one worker
 per campaign in an isolated attempt directory. Simulation needs no CERN ROOT.
+The supplied configs select the default **water tank**; append `--shield copper20`
+(or `--shield none`) to any command below, with its own campaign name, for the
+other shields. What each shield builds is in [external shields](../../docs/EXTERNAL_SHIELDING.md).
 
 ## Cluster entry point
 
@@ -16,37 +19,38 @@ wrapper; no scheduler/login command is specified because none is established her
 ```bash
 # Directory: $CYGNO_SRC on the allocated simulation node; one CPU per invocation.
 cd "$CYGNO_SRC"
-export CYGNO_CAMPAIGN=external-gamma-cluster-smoke-NEW
+export CYGNO_CAMPAIGN=external-gamma-water-cluster-smoke-NEW
 export CYGNO_CONFIG="$CYGNO_SRC/external/config/hall-c-gamma-2026-proxy.json"
 export CYGNO_PRIMARIES=1000
 export CYGNO_OUTPUT_MODE=compact
 export CYGNO_PYTHON=python3
 bash external/cluster/run.sh
 
-# Same directory/environment; independent neutron smoke campaign.
-export CYGNO_CAMPAIGN=external-neutron-cluster-smoke-NEW
-export CYGNO_CONFIG="$CYGNO_SRC/external/config/hall-c-neutron-wulandari-proxy.json"
-bash external/cluster/run.sh
+# Same directory/environment; copper-box smoke in its own campaign.
+export CYGNO_CAMPAIGN=external-gamma-cu20-cluster-smoke-NEW
+bash external/cluster/run.sh --shield copper20
 ```
 
-After qualifying both gamma and neutron transport, use fresh production campaigns:
+After qualifying gamma transport, use a fresh production campaign:
 
 ```bash
 # Directory: $CYGNO_SRC, same allocation/environment and inherited exports.
 cd "$CYGNO_SRC"
 export CYGNO_PRIMARIES=1000000
-export CYGNO_CAMPAIGN=external-gamma-cluster-production-NEW
+export CYGNO_CAMPAIGN=external-gamma-water-cluster-production-NEW
 export CYGNO_CONFIG="$CYGNO_SRC/external/config/hall-c-gamma-2026-proxy.json"
-bash external/cluster/run.sh
-export CYGNO_CAMPAIGN=external-neutron-cluster-production-NEW
-export CYGNO_CONFIG="$CYGNO_SRC/external/config/hall-c-neutron-wulandari-proxy.json"
 bash external/cluster/run.sh
 ```
 
-1M is an explicit statistics example, not a validated precision target. Review
+1M is an explicit statistics example, not a validated precision target. With
+the water tank, 10⁶ primaries are 0.343 s of hall exposure (copper/none: 0.829 s);
+see [the source sphere](../../docs/EXTERNAL_SHIELDING.md#source-sphere). Review
 the configs' 3600 s timeout before increasing counts; a changed config needs a
-new campaign. Each invocation is sequential/single-worker; independent gamma
-and neutron campaigns may use separate allocations and distinct output names.
+new campaign. Each invocation is sequential/single-worker; independent campaigns
+may use separate allocations and distinct output names. Neutron campaigns are
+not run with the water tank; with `--shield copper20` or `none` they use
+`CYGNO_CONFIG="$CYGNO_SRC/external/config/hall-c-neutron-wulandari-proxy.json"`
+in the same way.
 
 | Wrapper variable | Required/default |
 |---|---|
@@ -57,12 +61,13 @@ and neutron campaigns may use separate allocations and distinct output names.
 | `G4LAB` | If set, wrapper sources `$G4LAB/activate.sh` again; only use for that actual private workspace |
 
 Additional arguments pass to the runner, e.g. `--retry-failed`, `--seed N` or
-`--shield none`. A shield/seed/count/output-mode change needs a separately named
+`--shield copper20`. A shield/seed/count/output-mode change needs a separately named
 campaign. There is no internal assay matrix, mass normalization or four-case
 internal-decay preflight. Required external gates are geometry/GPS checks,
-gamma **and neutron** transport smoke, accounting, raw/compact parity and physical
-input review on the target machine. An internal U/Th preflight cannot certify
-HP neutron capture/recoil transport; the local macOS Cu-capture failure is open.
+gamma transport smoke (plus neutron smoke for any neutron campaign), accounting,
+raw/compact parity and physical input review on the target machine. An internal
+U/Th preflight cannot certify HP neutron capture/recoil transport; the local
+macOS Cu-capture failure is open.
 See [validation](VALIDATION.md).
 
 ## Provenance, attempts and transfer
@@ -71,7 +76,7 @@ A campaign contains `campaign.json`, exact `config.json`, common `geometry.json`
 constructed `quantities.tsv` (diagnostic only), source snapshot, environment probes
 and `attempt-NNNN/`. Each attempt retains the exact macro, command receipt, log,
 ROOT product and SHA256 inventory. Identity includes compiled-source/geometry
-hashes, source radius, shielding, spectrum, physics/data paths and full dataset
+hashes, source radius, shield name, spectrum, physics/data paths and full dataset
 content hashes. Requested counts never substitute for successful actual accounting.
 
 Output must be outside the checkout. A lock rejects concurrent writers. Repeat
@@ -83,13 +88,13 @@ logs even when a ROOT file exists.
 Transfer the entire campaign, including source and attempt manifests. External
 analysis reads an **unpacked directory**, not the internal archive schema.
 The following uses Linux checksum tools and the gamma production name from the
-entry guide; use the corresponding neutron name for its separate transfer:
+entry guide; use the corresponding name for any other campaign:
 
 ```bash
 # Directory: campaign parent on the Linux simulation machine.
 cd "$CYGNO_RUNS"
-tar -czf external-gamma-production-NEW.tar.gz external-gamma-production-NEW
-sha256sum external-gamma-production-NEW.tar.gz > external-gamma-production-NEW.tar.gz.sha256
+tar -czf external-v4-gamma-water-production-NEW.tar.gz external-v4-gamma-water-production-NEW
+sha256sum external-v4-gamma-water-production-NEW.tar.gz > external-v4-gamma-water-production-NEW.tar.gz.sha256
 ```
 
 Copy both files through your existing transfer method. At the destination:
@@ -97,9 +102,9 @@ Copy both files through your existing transfer method. At the destination:
 ```bash
 # Directory: transfer destination on the Linux analysis worker; set its CYGNO_RUNS first.
 cd "$CYGNO_RUNS"
-sha256sum -c external-gamma-production-NEW.tar.gz.sha256
+sha256sum -c external-v4-gamma-water-production-NEW.tar.gz.sha256
 # Continue only after checksum verification succeeds and if the destination is absent.
-tar -xzf external-gamma-production-NEW.tar.gz
+tar -xzf external-v4-gamma-water-production-NEW.tar.gz
 ```
 
 On macOS, use `shasum -a 256` to create a checksum and `shasum -a 256 -c` to
@@ -110,8 +115,8 @@ the ROOT file or discard source/attempt metadata.
 
 Set `CYGNO_SRC` to that worker's checkout and `CYGNO_RUNS` to the transferred
 campaign parent. CNAF's storage base is `/cnaf/cygno-sim/Users/goppedis/SolarNu`;
-`external/gamma-cu20` under that base is a configurable example input, not an
-assertion of an existing validated production. Use the complete
+`external/gamma-cu20` under that base is a configurable example input from the
+copper shield, not an assertion of an existing validated production. Use the complete
 [native ROOT recipe](../analysis/common_c++/README.md#compile) or
 [Python recipe](../README.md#python-analysis).
 Keep the checkout and binaries in the private workspace and write analysis

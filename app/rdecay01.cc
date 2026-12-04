@@ -78,9 +78,10 @@ int main(int argc,char** argv) {
     for (int i=1; i<argc; ++i) {
       const std::string arg = argv[i];
       if (arg == "--help") {
-        std::cout << "Usage: rdecay01 [macro [workers]] [--mode internal|external] [--shield none|copper20] [--layout legacy-25x3|cygno-5x5x3-v1|cygno-11x7-v1] [--output-mode raw|compact|both] [--model cygno-copper-cathode-v4]\n";
+        std::cout << "Usage: rdecay01 [macro [workers]] [--mode internal|external] [--shield none|copper20|water-tank] [--layout legacy-25x3|cygno-5x5x3-v1|cygno-11x7-v1] [--output-mode raw|compact|both] [--model cygno-copper-cathode-v4]\n";
         std::cout << "Default detector model in both modes: " << cygno::simulation::defaultDetectorModel
                   << " (solid copper cathode; PMMA GEM cores). Historical v2/v3 require explicit selection.\n";
+        std::cout << "External shield default: water-tank; --shield copper20 selects the 20 cm copper box; internal mode is unshielded.\n";
         return 0;
       }
       if (arg == "--mode" || arg == "--shield") {
@@ -105,7 +106,8 @@ int main(int argc,char** argv) {
         throw std::invalid_argument("Unknown option: " + arg);
       } else positional.push_back(arg);
     }
-    cygno::simulation::Configure(mode, shieldSpecified ? shield : mode=="external" ? "copper20" : "none", model);
+    cygno::simulation::Configure(mode, shieldSpecified ? shield : mode=="external" ? "water-tank" : "none", model);
+    cygno::geometry::RequireShieldFits(cygno::geometry::BuildLayoutProfile(layout), cygno::simulation::shield);
     if (positional.size() > 2) throw std::invalid_argument("Expected macro and optional worker count");
     if (positional.size() == 2) {
       std::size_t end = 0;
@@ -121,7 +123,7 @@ int main(int argc,char** argv) {
             << " detector_model=" << cygno::simulation::DetectorModel() << " source_model=" << cygno::simulation::SourcePolicy() << "\n";
   if (cygno::simulation::external)
     std::cout << "CYGNO_EXTERNAL radius_mm " << std::setprecision(17)
-              << cygno::geometry::SourceRadiusMm(cygno::geometry::BuildLayoutProfile(layout)) << "\n"
+              << cygno::geometry::SourceRadiusMm(cygno::geometry::BuildLayoutProfile(layout),cygno::simulation::shield) << "\n"
               << "CYGNO_EXTERNAL geometry_hash " << cygno::build::externalGeometryHash << "\n";
   G4UIExecutive* ui = nullptr;
   if (positional.empty()) {

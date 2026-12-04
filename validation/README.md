@@ -17,7 +17,7 @@ ctest --test-dir "$CYGNO_BUILD" --output-on-failure
 | detector_v4 | Exact physical-lens conversion, 23 rows, current defaults, old-model resume rejection before writes; all layouts' constructed masses/materials/counts and identical detector placements between modes; unchanged non-cathode geometry, including the copper vessel, against archived v3; 1 kg measured lens conversion |
 | acrylic_geometry | Historical reconstruction plus current CLI/export defaults in both modes |
 | source_and_mass, uniform_volume | Nine material families plus optional gas sampling, all material mass totals, uniform bulk sampling, containment and deterministic same-event RNG replay |
-| external_* | Current detector, Cu20 shield bounds/overlaps, GPS spectrum/cosine sampling and ion recoil retention, plus historical compatibility |
+| external_* | Current detector, `copper20` and `water-tank` shield bounds/material/overlaps (`external_water_*`, including rejection of `legacy-25x3`), GPS spectrum/cosine sampling and ion recoil retention, plus historical compatibility |
 | geometry, layout_geometry, layout_profiles | 137 placements/module, copper cathode interfaces/no overlap, GEMs, source lists, gas maps, bounds, all layouts and smoke transport |
 | transport, compact_transport | Raw/compact/both parity, multiple runs, accounting, reset/EOF boundaries and metadata |
 | offline_python | Full Python suite, v4 standalone ROOT parity, schemas, campaigns, archives, reports, notebook execution and historical compatibility |

@@ -157,11 +157,11 @@ void RunAction::BeginOfRunAction(const G4Run*)
     analysisManager->AddNtupleRow(3);
     if (fSimulationNtuple>=0) {
       analysisManager->FillNtupleSColumn(fSimulationNtuple,0,"external");
-      analysisManager->FillNtupleSColumn(fSimulationNtuple,1,cygno::simulation::shielded ? "copper20" : "none");
+      analysisManager->FillNtupleSColumn(fSimulationNtuple,1,cygno::simulation::shield);
       analysisManager->FillNtupleSColumn(fSimulationNtuple,2,cygno::simulation::Physics());
       analysisManager->FillNtupleSColumn(fSimulationNtuple,3,cygno::build::sourceHash);
       analysisManager->FillNtupleSColumn(fSimulationNtuple,4,cygno::build::externalGeometryHash);
-      analysisManager->FillNtupleDColumn(fSimulationNtuple,5,cygno::geometry::SourceRadiusMm(detector->GetLayoutProfile()));
+      analysisManager->FillNtupleDColumn(fSimulationNtuple,5,cygno::geometry::SourceRadiusMm(detector->GetLayoutProfile(),cygno::simulation::shield));
       analysisManager->AddNtupleRow(fSimulationNtuple);
     }
   }

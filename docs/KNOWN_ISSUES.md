@@ -85,7 +85,11 @@ U/Th chains in this environment.
 chain qualification. External uses HP neutron physics, preserves moving ion
 recoils and stores all gas deposits. It does not add a quenching/readout model.
 Hall C integral/shape and neutron flux-convention assumptions are explicit.
-The local macOS/arm64 Geant4 11.3.1 neutron Cu20 smoke also reproduces PART122
+The local macOS/arm64 Geant4 11.3.1 neutron smoke with the `copper20` shield also reproduces PART122
 while decaying a Cu-capture product to Zn66. The failed attempt is retained and
 rejected as complete; no particle-table/data patch or decay suppression is used.
 Qualify capture/recoil transport on the target Linux environment before production.
+Neutrons are not run with the default water tank (expected to give essentially
+no hits without biasing). The water tank and copper box are ideal envelopes: no
+cavity housing, steel wall, floor/roof, muon veto, or water/steel/shield/radon
+activity; see [external shields](EXTERNAL_SHIELDING.md).

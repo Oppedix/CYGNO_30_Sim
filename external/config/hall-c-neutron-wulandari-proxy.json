@@ -3,7 +3,7 @@
   "mode": "external",
   "model": "cygno-copper-cathode-v4",
   "layout": "cygno-11x7-v1",
-  "shield": "copper20",
+  "shield": "water-tank",
   "output_mode": "compact",
   "primaries": 1000,
   "seed": 17423,

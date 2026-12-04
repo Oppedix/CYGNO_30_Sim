@@ -8,6 +8,7 @@ from study.source_matrix import require, LAYOUTS
 REPO = rt.REPO
 PROCESSING = 'external-track-volumes-v1'
 PHYSICS = 'QGSP_BIC_HP_EMZ'
+SHIELDS = ('water-tank','copper20','none')  # first is the rdecay01 external default
 MODELS = ('cygno-copper-cathode-v4','cygno-acrylic-v3','cygno-300elj-v2')
 FIELDS = {'schema_version','mode','model','id','layout','shield','output_mode','primaries','seed',
           'timeout_seconds','scientific_status','particle','hall','flux_cm2_s','flux_convention',
@@ -20,7 +21,7 @@ def validate(config, *, historical=False):
     require(set(config)==fields and config['schema_version']==1 and config['mode']=='external', 'Invalid external config schema')
     require(config.get('model','cygno-300elj-v2') in MODELS, 'Invalid external detector model')
     require(isinstance(config['id'],str) and re.fullmatch(r'[a-zA-Z0-9_-]+',config['id']), 'Unsafe source ID')
-    require(config['layout'] in LAYOUTS and config['shield'] in ('none','copper20'), 'Invalid layout/shield')
+    require(config['layout'] in LAYOUTS and config['shield'] in SHIELDS, 'Invalid layout/shield')
     require(config['output_mode'] in ('raw','compact','both') and config['particle'] in ('gamma','neutron'), 'Invalid source/output mode')
     for key,maximum in [('primaries',2147483647),('seed',2000000000),('timeout_seconds',2147483647)]:
         require(type(config[key]) is int and 1<=config[key]<=maximum, 'Invalid '+key)

@@ -62,7 +62,7 @@ PrimaryGeneratorAction::PrimaryGeneratorAction(DetectorConstruction* Detector)
   fParticleGun  = new G4ParticleGun(n_particle);
   if (cygno::simulation::external) {
     fGPS=new G4GeneralParticleSource;
-    fExternalRadius=cygno::geometry::SourceRadiusMm(Detector->GetLayoutProfile())*mm;
+    fExternalRadius=cygno::geometry::SourceRadiusMm(Detector->GetLayoutProfile(),cygno::simulation::shield)*mm;
     auto* source=fGPS->GetCurrentSource();
     source->GetPosDist()->SetPosDisType("Surface");
     source->GetPosDist()->SetPosDisShape("Sphere");

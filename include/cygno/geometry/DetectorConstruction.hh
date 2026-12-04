@@ -111,6 +111,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   void BuildFieldCage();
   void BuildVessel();
   void BuildShielding();
+  void BuildWaterTank();
   void BuildOptics();
   void BuildSensitiveGasVolumes();
   G4VPhysicalVolume* PlaceInModule(const cygno::geometry::ModulePlacement& module,

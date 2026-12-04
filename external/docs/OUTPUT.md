@@ -27,11 +27,11 @@ a readout time gate; long-lived activation is not a detector exposure model.
 | Field | Type / meaning |
 |---|---|
 | Mode | string `external` |
-| Shielding | string `none` or `copper20` |
+| Shielding | string `water-tank` (default), `copper20` or `none` |
 | PhysicsList | string `QGSP_BIC_HP_EMZ` (RDM also registered) |
 | SourceHash | SHA256 of compiled source inputs |
 | ExternalGeometryHash | SHA256 of shared `common/ExternalGeometry.hh` |
-| SourceRadius_mm | double, actual enclosing source radius |
+| SourceRadius_mm | double, actual source-sphere radius: 7103.57 mm for `water-tank`; enclosing copper corner + 100 mm for `copper20` and `none` (4567.39 mm for `cygno-11x7-v1`) |
 
 `GeometryHash` still identifies the unmodified common detector dimensions.
 The **full external identity** additionally requires shielding selection, external
@@ -58,8 +58,13 @@ observed bin has zero displayed MC error, not a zero physical upper limit.
 
 ## Flux convention
 
-Let S=4π(R_mm/10)² in cm², T=365×24×3600 seconds, and N be the actual complete
+Let R_mm be the saved `SourceRadius_mm` (it depends on the shield; see
+[external shields](../../docs/EXTERNAL_SHIELDING.md#source-sphere)),
+S=4π(R_mm/10)² in cm², T=365×24×3600 seconds, and N be the actual complete
 `RunAccounting.GeneratedPrimaries` (not sensitive events, stored groups or tracks).
+The simulated live time is N divided by the incident rate below; for the supplied
+gamma config (Φ=0.46 cm⁻²s⁻¹, `inward_current`) the rate is 2.917×10⁶ s⁻¹ with
+the water tank and 1.206×10⁶ s⁻¹ with `copper20`/`none` on `cygno-11x7-v1`.
 
 - `inward_current`: incident rate = Φ × S; scale = Φ × S × T / N.
 - `scalar`: for an isotropic field, inward current = Φ/4; scale = Φ × S × T / (4N).

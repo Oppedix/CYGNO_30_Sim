@@ -1,4 +1,4 @@
-# LNGS sources, shielding and open physical assumptions
+# LNGS sources, shields and open physical assumptions
 
 References inspected on 2026-10-22. Provided configurations are reproducible
 **scenarios**, not a newly measured background model. Flux, its angular convention,
@@ -73,8 +73,9 @@ separate source configuration, not an extra normalization on these same bins.
 - `CYGNO_surface_gamma_50Water5Cu_inputdist50Water.mac` reads
   `input_distribution/E_after_50cmWater_MeV.txt`, already downstream of 50 cm
   water, and also has a derived angular distribution. It is deliberately excluded
-  from an unattenuated environmental source transported through Cu. Using it
-  here would conflate source boundaries and risk double-counting attenuation.
+  from an unattenuated environmental source transported through our own water
+  tank or copper. Using it here would conflate source boundaries and
+  double-count attenuation.
 - `config_lngs.py` / `submit_jobs_lngs.py` are Python-2/PBS-era workflows with
   hard-coded software/storage paths and destructive scratch cleanup. Their
   isolation/seed/log ideas are retained through the existing modern runtime;
@@ -109,8 +110,32 @@ production thresholds, gas ionization/scintillation yields, quenching, capture
 cascades, delayed activation, optical efficiency or NR discrimination. It reports
 **deposited energy**, never keVee or a calibrated observed nuclear-recoil rate.
 
-The 20 cm copper enclosure is a requested ideal closed shield, not a mechanical
-engineering design, a neutron moderator, or a guaranteed background reduction.
-It has no penetrations/supports/seams and adds no radioactive Cu assay. The
-existing 5 mm vessel remains a separate common detector component with its known
-closed-wall/optics assumptions. See [shared shielding geometry](../../docs/EXTERNAL_SHIELDING.md).
+## Shields
+
+The default shield is a water tank with the XENON1T/XENONnT tank envelope
+([arXiv:1708.07051](https://arxiv.org/abs/1708.07051)): a `G4_WATER` cylinder,
+9.6 m diameter and 10.2 m high, centred on the detector with a vertical (y)
+axis. The detector sits in an air cavity cut out of the water; for
+`cygno-11x7-v1` the water is 2.27 m thick above and below, 2.0 m at the sides,
+3.65 m in front and behind, and at least 1.78 m at the cavity's vertical edges.
+The option `copper20` is a requested ideal closed 20 cm copper box around the
+same cavity. Dimensions, the source sphere and per-layout numbers are in
+[external shields](../../docs/EXTERNAL_SHIELDING.md).
+
+Both shields are ideal envelopes, not mechanical engineering designs: no housing
+wall around the cavity, no steel tank wall, floor, roof or supports, no
+penetrations or seams. Neither adds radioactivity: there is no water, steel or
+copper-shield assay, and no radon in the cavity air. There is no muon veto, no
+muon or muon-induced neutron source, and no variance reduction or biasing: every
+primary is transported with unit weight from the source sphere. The existing
+5 mm vessel remains a separate common detector component with its known
+closed-wall/optics assumptions.
+
+**Gammas** are the intended use of the water tank. **Neutrons are not run with
+the water tank.** The expectation, not a simulated result, is that about 2 m of
+water moderates and captures the rock radiogenic neutrons (up to 10 MeV in the
+supplied spectrum), so unbiased brute-force transport would give essentially no
+detector hits for any affordable number of primaries. A meaningful water-tank
+neutron estimate would need biasing or a staged calculation, which is out of
+scope. The neutron config remains for HP transport qualification and for
+`copper20`/`none` studies; the copper box is not a neutron moderator.

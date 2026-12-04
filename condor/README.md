@@ -54,8 +54,9 @@ transport primaries**, and records receipts, linked libraries and effective data
 It freezes tracked source plus the true originating Git record, the two Linux
 executables, non-system linked libraries and every resolved Geant4 dataset.
 Only runner timeouts change in copies of the canonical Hall C gamma/neutron
-configs. Physics, spectra, fluxes, radius convention, v4 geometry, copper20,
-11x7 and compact output stay unchanged. No old LIME/CYGNO04 geometry is used.
+configs. Physics, spectra, fluxes, radius convention, v4 geometry, the configs'
+shield (`water-tank`), 11x7 and compact output stay unchanged; the environment
+probe uses that same shield. No old LIME/CYGNO04 geometry is used.
 The assets directory must be **new and outside source**. Never edit it; prepare
 a new directory for a different build/configuration. Keep it until jobs finish.
 
@@ -139,8 +140,9 @@ against the preparation observations. No private paths or alternate Geant4
 versions are silently substituted. An image failure is a production failure with
 explicit diagnostics, not permission to change physics.
 
-External neutron replicas use the same command with `neutron` and the canonical
-Hall C neutron config. Internal local/cluster runner workflows remain available
+External neutron replicas would use the same command with `neutron` and the
+canonical Hall C neutron config, which selects the water tank; neutrons are not
+run with the water tank (see the [external guide](../external/README.md#what-is-simulated)). Internal local/cluster runner workflows remain available
 unchanged. This transfer submission path supports external gamma/neutron only;
 it does not advertise internal campaigns without their full decay-preflight and
 multi-contribution transfer design.

@@ -4,8 +4,8 @@ The single current detector model is **`cygno-copper-cathode-v4`**, default in
 both internal and external modes. The shared builder is
 `src/geometry/DetectorConstruction.cc`; millimetre dimensions and placement
 formulas are in `common/DetectorGeometry.hh`. Source mode changes physics and
-primary generation, never detector materials or geometry. External may add Cu20
-shielding around this same detector. No internal source jobs enter external GPS.
+primary generation, never detector materials or geometry. External places this same
+detector in a water tank (default) or a 20 cm copper box. No internal source jobs enter external GPS.
 
 ## Solid copper cathode and Acrylic-core GEMs
 
@@ -102,7 +102,7 @@ The single copper vessel has closed 5 mm walls, no optical apertures; planar
 optics are outside. Current planar World is 14000 × 6644 × 3281.420 mm.
 Module envelopes and pitches are unchanged, including 504/804 mm in X/Y and
 2285.420 mm in Z for the three-plane layout. Layouts and bounds are in
-[LAYOUT.md](LAYOUT.md); external [Cu20 shielding](EXTERNAL_SHIELDING.md) is separate.
+[LAYOUT.md](LAYOUT.md); external [shields](EXTERNAL_SHIELDING.md) are separate.
 
 ## Export, assays and validation
 

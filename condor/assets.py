@@ -20,7 +20,7 @@ from external.study.config import load
 def probe(build, directory, cfg):
     directory.mkdir(parents=True)
     macro = directory/'probe.mac'; macro.write_text('/control/echo FROZEN_ENVIRONMENT_PROBE\n')
-    log = rt.invoke([build/'rdecay01', macro, '1', '--mode', 'external', '--shield', 'copper20',
+    log = rt.invoke([build/'rdecay01', macro, '1', '--mode', 'external', '--shield', cfg['shield'],
                      '--layout', 'cygno-11x7-v1', '--output-mode', 'compact', '--model', cfg['model']],
                     directory, 'environment', 120)
     check_model(log, cfg)

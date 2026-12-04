@@ -8,7 +8,7 @@ import sys
 import time
 if __package__ in (None,''):
     sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from external.study.config import load, validate, macro, rate, PHYSICS, REPO, MODELS
+from external.study.config import load, validate, macro, rate, PHYSICS, REPO, MODELS, SHIELDS
 from study import runtime as rt
 from study.source_matrix import require
 from study.campaign import inside
@@ -144,7 +144,7 @@ def main():
     p.add_argument('--config',type=Path,required=True)
     p.add_argument('--build',type=Path);p.add_argument('--output',type=Path)
     p.add_argument('--primaries',type=int);p.add_argument('--seed',type=int)
-    p.add_argument('--shield',choices=('none','copper20'))
+    p.add_argument('--shield',choices=SHIELDS,help='Override config shield (supplied configs: water-tank)')
     p.add_argument('--model',choices=MODELS,help='Override config detector model (supplied configs: cygno-copper-cathode-v4)')
     p.add_argument('--output-mode',choices=('raw','compact','both'))
     p.add_argument('--retry-failed',action='store_true');p.add_argument('--dry-run',action='store_true')

@@ -114,6 +114,15 @@ echo 'SYNTHETIC job identifier 123.0'
             self.assertEqual(len(list((base/'state/seeds').iterdir())),3)
             self.assertFalse(list((base/'state').glob('*r04')))
 
+    def test_environment_probe_uses_config_shield(self):
+        from condor.assets import probe
+        for shield in ('water-tank','copper20'):
+            with self.subTest(shield=shield),tempfile.TemporaryDirectory() as tmp, \
+                 patch.object(rt,'invoke',side_effect=RuntimeError('stop after command')) as invoke:
+                with self.assertRaises(RuntimeError):probe(Path(tmp),Path(tmp)/'probe',dict(model='cygno-copper-cathode-v4',shield=shield))
+                command=invoke.call_args[0][0]
+                self.assertEqual(command[command.index('--shield')+1],shield)
+
     def test_corrupt_worker_asset_fails_before_unpack(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/'worker-assets.tar').write_bytes(b'corrupted')
