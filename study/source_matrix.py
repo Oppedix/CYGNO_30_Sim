@@ -92,8 +92,7 @@ ACRYLIC_COMPONENTS = COMPONENTS | {
 }
 V4_COMPONENTS = {k: v for k, v in ACRYLIC_COMPONENTS.items()
                  if k not in ('CathodesPolyimide', 'CathodesCopper')} | {'Cathode': ('EFCu', 'Cathodes'),
-                     'GEMsPolyimide': ('SNOAcrylic', 'GEMs'), 'Vessel': ('SNOAcrylic', 'Vessel'),
-                     'Lens': ('HeraeusQuartz', 'Camera Lenses')}
+                     'GEMsPolyimide': ('SNOAcrylic', 'GEMs'), 'Lens': ('HeraeusQuartz', 'Camera Lenses')}
 GEM_ACTIVITIES = {'U238': 1.364e-5, 'Th232': 4.466e-6}
 GEM_PROVENANCE = {
     'source': 'Leonard-0709.4524v2-table3-row38-SNO-acrylic',
@@ -110,10 +109,6 @@ GEM_PROVENANCE = {
     'interpretation': 'U/Th upper limits used as nominal values; secular equilibrium assumed, not established by chain-head NAA',
     'transport': 'PMMA C5H8O2, 1.190 g/cm3, 50 um cores with 5 um copper skins; geometry and placements unchanged',
     'limitation': 'Radioassay substitution only; no verified manufacturing change or CYGNO GEM batch qualification',
-}
-VESSEL_PROVENANCE = GEM_PROVENANCE | {
-    'transport': 'PMMA C5H8O2, 1.190 g/cm3, closed 5 mm shell; dimensions and placement unchanged',
-    'limitation': 'SNO acrylic assay assigned to the vessel; not a qualification of the installed CYGNO vessel batch',
 }
 LENS_ACTIVITIES = {'U238': 1.86e-5, 'Th232': 9.338e-7, 'K40': 1.6775e-5}
 LENS_PROVENANCE = {
@@ -154,7 +149,7 @@ V4_LAYERS = HISTORICAL_LAYERS | {
     'core_K40': 'optimistic unmeasured zero assumption; omitted contribution',
     'core_transport': 'PMMA, 1.190 g/cm3, 50 um; GEM only',
     'extension': 'Cathode is one solid EFCu-assayed copper slab, 500 x 800 x 0.060 mm; no core or skins',
-    'scope': 'PMMA vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported',
+    'scope': 'Copper vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported',
 }
 PMMA_ACTIVITIES = {'U238': 9.05e-6, 'Th232': 5.05e-6, 'K40': 71.2e-6}
 RESISTOR_ASSAY = {'U238': [4.30, .20], 'Th232': [2.00, .16], 'K40': [7.90, .20]}
@@ -281,7 +276,6 @@ def validate_matrix(matrix, *, historical=False):
         require(provenance.get('historical_layers') == HISTORICAL_LAYERS, 'Missing/changed v3 layer provenance')
     if v4:
         require(provenance.get('gem_core') == GEM_PROVENANCE, 'Missing/changed SNO acrylic provenance')
-        require(provenance.get('vessel') == VESSEL_PROVENANCE, 'Missing/changed SNO acrylic vessel provenance')
         require(provenance.get('lens') == LENS_PROVENANCE, 'Missing/changed per-lens provenance')
         require(provenance.get('v4_layers') == V4_LAYERS, 'Missing/changed v4 layer provenance')
     rows = matrix.get('contributions', [])
@@ -386,7 +380,7 @@ def read_quantities(path, *, layout, model, geometry_hash, gas_bkg=False):
         if model == 'cygno-copper-cathode-v4' and component == 'Cathode':
             require(row['geometry_material'] == 'G4_Cu', 'v4 cathode transport must be copper')
         if model == 'cygno-copper-cathode-v4' and component == 'Vessel':
-            require(row['geometry_material'] == 'PMMA', 'v4 vessel transport must be PMMA')
+            require(row['geometry_material'] == 'G4_Cu', 'v4 vessel transport must be copper')
         result[component] = dict(mass_kg=mass, pieces=pieces, geometry_material=row['geometry_material'])
     require(result.keys() == components.keys(), 'Incomplete constructed quantities')
     return result

@@ -1,10 +1,10 @@
 # CNAF CYGNO submissions: frozen external replicas
 
-The current v4 detector has a **5 mm PMMA vessel** and internal lens activities
+The current v4 detector has a **5 mm electroformed-copper vessel** and internal lens activities
 converted using **1 kg per physical piece** (22 material contributions, 24 with
 optional gas). This submitter is **external-only**. Use the
 [internal cluster runner](../internal/docs/WORKFLOW.md) for component sources.
-Rebuild and freeze new assets for the PMMA vessel; use fresh internal and
+Rebuild and freeze new assets for the copper vessel; use fresh internal and
 external campaigns. Existing campaign artifacts and frozen replicas are immutable.
 
 This replaces the former native Condor workflow. It follows the three historically

@@ -13,7 +13,7 @@ the saved scenario. See [gas science and commands](../../docs/GAS_BACKGROUNDS.md
 
 ## Cluster entry point
 
-The current v4 default has a **5 mm PMMA vessel** with the GEM cores’ SNO acrylic
+The current v4 default has a **5 mm electroformed-copper vessel** with the EFCu
 assay, and lens normalization using **1 kg per physical piece**. Rebuild and use
 fresh internal and external output directories for the vessel transport change.
 Keep stored matrices, fingerprints and checksums intact.
@@ -43,7 +43,7 @@ cmake -S . -B "$CYGNO_BUILD" -DCMAKE_BUILD_TYPE=Release \
   -DWITH_GEANT4_UIVIS=OFF -DCYGNO_BUILD_ANALYSIS=OFF -DBUILD_TESTING=OFF \
   -DGeant4_DIR="$Geant4_DIR"
 cmake --build "$CYGNO_BUILD" --target rdecay01 geometry_quantities --parallel
-export CYGNO_CAMPAIGN=internal-v4-pmma-lens1kg-20261111-smoke-NEW
+export CYGNO_CAMPAIGN=internal-v4-cu-vessel-lens1kg-20261204-smoke-NEW
 export CYGNO_CONFIG="$CYGNO_SRC/internal/config/study/cygno-11x7-v4.json"
 export CYGNO_PRIMARIES=2
 export CYGNO_JOBS=1
@@ -57,7 +57,7 @@ After qualification, production in a fresh campaign:
 ```bash
 # Directory: $CYGNO_SRC, same allocation/environment; one CPU for CYGNO_JOBS=1.
 cd "$CYGNO_SRC"
-export CYGNO_CAMPAIGN=internal-v4-pmma-lens1kg-20261111-production-NEW
+export CYGNO_CAMPAIGN=internal-v4-cu-vessel-lens1kg-20261204-production-NEW
 export CYGNO_PRIMARIES=10000000
 bash internal/cluster/run.sh --mode production --archive
 ```
@@ -157,7 +157,7 @@ optional topology cuts are specified in [ANALYSIS](ANALYSIS.md).
 The last tracked ion label (`Nucleus`) is not guaranteed per-hit ancestry.
 Published tables are comparisons, never normalization targets.
 
-The current vessel is a 5 mm PMMA shell using the GEM cores’ SNO acrylic assay.
+The current vessel is a 5 mm electroformed-copper shell using the EFCu assay.
 Rebuild and use fresh internal/external campaigns for this transport material.
 Lens activity is Bq/piece from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`;
 1 kg per physical lens is already included in the activity.

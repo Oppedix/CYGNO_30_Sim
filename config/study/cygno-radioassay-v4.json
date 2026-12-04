@@ -84,11 +84,11 @@
       "role": "provenance only; never applied to a layer"
     },
     "notes": [
-      "Current v4 default: SNO acrylic GEM cores and 5 mm PMMA vessel, with Heraeus quartz lens assay at 1 kg per physical piece.",
-      "GEM and vessel K are unreported: agreed optimistic zero assumption, contributions omitted, not measured zero.",
-      "EFCu U/Th applies to the entire Cathode mass; absent K is omitted, not measured zero.",
+      "Current v4 default: SNO acrylic GEM cores, 5 mm EFCu vessel and Heraeus quartz lens assay at 1 kg per physical piece.",
+      "GEM K is unreported: agreed optimistic zero assumption, contribution omitted, not measured zero.",
+      "EFCu U/Th applies to the entire Cathode and Vessel masses; absent K is omitted, not measured zero.",
       "Lens activities use 1 kg per physical piece; Lens mass  measured from cygno team; never the Geant4 surrogate mass.",
-      "PMMA vessel transport requires fresh internal/external campaigns in new directories; stored matrices, fingerprints and checksums must not be edited.",
+      "Copper vessel transport requires fresh internal/external campaigns in new directories; stored matrices, fingerprints and checksums must not be edited.",
       "Separate 300ELJ assays and cross-check retained solely as historical provenance."
     ],
     "pmma": {
@@ -180,7 +180,7 @@
       "core_transport": "PMMA, 1.190 g/cm3, 50 um; GEM only",
       "extension": "Cathode is one solid EFCu-assayed copper slab, 500 x 800 x 0.060 mm; no core or skins",
       "copper_K40": "omitted table x; not a measured zero",
-      "scope": "PMMA vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported",
+      "scope": "Copper vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported",
       "core_assay_source": "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
       "core_K40": "optimistic unmeasured zero assumption; omitted contribution"
     },
@@ -267,40 +267,6 @@
       "interpretation": "U/Th upper limits used as nominal values; secular equilibrium assumed, not established by chain-head NAA",
       "transport": "PMMA C5H8O2, 1.190 g/cm3, 50 um cores with 5 um copper skins; geometry and placements unchanged",
       "limitation": "Radioassay substitution only; no verified manufacturing change or CYGNO GEM batch qualification"
-    },
-    "vessel": {
-      "source": "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
-      "title": "Systematic study of trace radioactive impurities in candidate construction materials for EXO-200",
-      "citation": "D. S. Leonard et al., arXiv:0709.4524v2",
-      "url": "https://arxiv.org/abs/0709.4524v2",
-      "table": "3",
-      "row": 38,
-      "sample": "SNO acrylic; J. Boger et al. [19]",
-      "method": "NAA, imported SNO result [19]",
-      "U238": {
-        "pg_g": 1.1,
-        "upper_limit": true,
-        "confidence_level": 0.95
-      },
-      "Th232": {
-        "pg_g": 1.1,
-        "upper_limit": true,
-        "confidence_level": 0.95
-      },
-      "confidence_basis": "Leonard Table 3 caption states limits at 95% CL; row 38 is imported from [19], not a new EXO assay",
-      "activity_Bq_kg": {
-        "U238": 1.364e-05,
-        "Th232": 4.466e-06
-      },
-      "K40": {
-        "measured": false,
-        "reported": false,
-        "assumed_activity_Bq_kg": 0.0,
-        "basis": "agreed optimistic zero assumption; contribution omitted, not a measured zero"
-      },
-      "interpretation": "U/Th upper limits used as nominal values; secular equilibrium assumed, not established by chain-head NAA",
-      "transport": "PMMA C5H8O2, 1.190 g/cm3, closed 5 mm shell; dimensions and placement unchanged",
-      "limitation": "SNO acrylic assay assigned to the vessel; not a qualification of the installed CYGNO vessel batch"
     }
   },
   "seconds_per_year": 31536000,
@@ -531,10 +497,10 @@
       "id": "Vessel_U238",
       "component": "Vessel",
       "category": "Vessel",
-      "assay_material": "SNOAcrylic",
-      "activity": 1.364e-05,
+      "assay_material": "EFCu",
+      "activity": 1.31e-07,
       "activity_unit": "Bq/kg",
-      "activity_basis": "upper-limit-used-as-value",
+      "activity_basis": "table-value",
       "chain_start": {
         "name": "U238",
         "Z": 92,
@@ -545,17 +511,16 @@
       "chain_policy": "equilibrium",
       "equilibrium_daughters": [
         "Ra226"
-      ],
-      "provenance": "Leonard-0709.4524v2-table3-row38-SNO-acrylic"
+      ]
     },
     {
       "id": "Vessel_Th232",
       "component": "Vessel",
       "category": "Vessel",
-      "assay_material": "SNOAcrylic",
-      "activity": 4.466e-06,
+      "assay_material": "EFCu",
+      "activity": 3.4e-08,
       "activity_unit": "Bq/kg",
-      "activity_basis": "upper-limit-used-as-value",
+      "activity_basis": "table-value",
       "chain_start": {
         "name": "Th232",
         "Z": 90,
@@ -566,8 +531,7 @@
       "chain_policy": "equilibrium",
       "equilibrium_daughters": [
         "Th228"
-      ],
-      "provenance": "Leonard-0709.4524v2-table3-row38-SNO-acrylic"
+      ]
     },
     {
       "id": "Sensors_U238",

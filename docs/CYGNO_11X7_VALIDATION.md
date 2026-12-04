@@ -1,5 +1,5 @@
 > Historical validation record for the previous detector/source model.
-> The active PMMA-vessel construction and current contracts are in [SINGLE_MODULE_GEOMETRY.md](SINGLE_MODULE_GEOMETRY.md).
+> The active copper-vessel construction and current contracts are in [SINGLE_MODULE_GEOMETRY.md](SINGLE_MODULE_GEOMETRY.md).
 
 # cygno-11x7-v1 layout handoff
 

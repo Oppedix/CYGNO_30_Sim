@@ -170,7 +170,7 @@ inline Point GasCenter(const ModulePlacement& placement, int side) {
           placement.center.z+(side == 0 ? GasOffsetZ() : -GasOffsetZ())};
 }
 
-// One shared vessel (PMMA in the current model), with a 5 mm wall and
+// One shared electroformed-copper (G4_Cu) vessel, with a 5 mm wall and
 // 5 mm nominal inner clearance around the outer drift/GEM array. Middle-layer
 // optics now lie inside this common shell; outer-facing optics remain outside.
 constexpr double vesselWall = 0.5 * centimetre;

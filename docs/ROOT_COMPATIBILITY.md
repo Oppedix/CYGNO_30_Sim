@@ -1,10 +1,10 @@
 # C++ analysis ROOT compatibility, 2026-10-31
 
 The current default has **22 material contributions (24 with optional gas)**:
-SNO acrylic GEM cores and a **5 mm PMMA vessel**, with Heraeus quartz lens
+SNO acrylic GEM cores and a **5 mm electroformed-copper vessel**, with Heraeus quartz lens
 activities converted using **1 kg per physical piece**. Mass source:
 “Lens mass  measured from cygno team”. See [current sources](STUDY_SOURCES.md).
-Rebuild and use fresh internal/external campaigns for the PMMA vessel.
+Rebuild and use fresh internal/external campaigns for the copper vessel.
 The dated execution evidence below records earlier checks; it does not qualify
 this material configuration for production.
 

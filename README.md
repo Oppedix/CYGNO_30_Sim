@@ -22,12 +22,13 @@ The measured mass is **1 kg per physical lens** (mass source:
 and transport remain unchanged. External gamma/neutron sources use this same
 detector with their separate physics and environmental normalization.
 
-The default vessel is a **5 mm PMMA shell** with its existing dimensions.
-It uses the same SNO acrylic U/Th limits as the GEM cores, with unreported K
-omitted under the same optimistic zero assumption. Lenses use the Heraeus
-quartz assay, converted once using 1 kg per piece; SiO2 lens transport is unchanged.
+The default vessel is a **5 mm electroformed-copper shell** (`G4_Cu`, 8.96 g/cm³)
+with its existing dimensions, assayed with the EFCu U/Th values; absent K is
+omitted. GEM cores use SNO acrylic U/Th limits, with unreported K omitted under
+an optimistic zero assumption. Lenses use the Heraeus quartz assay, converted
+once using 1 kg per piece; SiO2 lens transport is unchanged.
 
-**Rebuild and use fresh internal and external campaign directories for the PMMA vessel.**
+**Rebuild and use fresh internal and external campaign directories for the copper vessel.**
 Stored matrices, fingerprints and checksums are immutable; neither analyzer has
 an activity override. Historical reconstruction is isolated in the
 [model history](docs/history/DETECTOR_MODELS.md).
@@ -62,6 +63,9 @@ For CNAF batch submission of the existing runners, see the
 [CNAF frozen-asset replica submissions](condor/README.md).
 
 ## Technical references
+
+For local Geant4 11.3.1 activation, clean builds and both layout GUIs, see the
+[short macOS GUI guide](docs/GEANT4_11.3.1_GUI.md).
 
 - [Source activities and v4 provenance](docs/STUDY_SOURCES.md)
 - [Code guide](docs/CODE_GUIDE.md) and [directory/compatibility review](docs/INTERNAL_EXTERNAL_REVIEW.md)

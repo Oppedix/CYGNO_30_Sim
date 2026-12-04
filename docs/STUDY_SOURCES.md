@@ -1,7 +1,7 @@
 # Current v4 radioactive-source specification
 
 The only active default is **`cygno-copper-cathode-v4` / `cygno-radioassay-v4`**,
-with SNO acrylic GEM cores and a 5 mm PMMA vessel, plus the Heraeus quartz lens
+with SNO acrylic GEM cores and a 5 mm electroformed-copper vessel, plus the Heraeus quartz lens
 assay converted using **1 kg per physical lens**.
 The [canonical JSON](../config/study/cygno-radioassay-v4.json) has **22 material
 contributions**, nine component families and seven reporting categories.
@@ -23,7 +23,7 @@ materials describe the existing Geant4 solids, not proven manufacturing choices.
 | Cathode | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Same retained assay, applied to entire solid slab. [Thesis Table 7.1][thesis] |
 | RingSupports | PMMA, C5H8O2 | Reynolds UVT solid acrylic | 9.05e-6 | 5.05e-6 | 7.12e-5 | Bq/kg | U/Th measurements, uncertainties unreported for chosen conservative replicate; K unmeasured old-table proxy. [Arnquist Table 1 p.7][pmma]; K [Table 7.1][thesis] |
 | RingStrips | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Retained table values; K absent. [Thesis Table 7.1][thesis] |
-| Vessel | PMMA, C5H8O2 | SNO acrylic | <1.364e-5 | <4.466e-6 | omitted | Bq/kg | Same assay and optimistic unreported-K zero assumption as GEM cores; closed 5 mm shell, dimensions retained. [Leonard Table 3 row 38][sno] |
+| Vessel | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Retained table values; K absent. Closed 5 mm shell, dimensions retained. [Thesis Table 7.1][thesis] |
 | Lens | Silicon Dioxide, SiO2 | Heraeus quartz, NAA | <1.86e-5 | <9.338e-7 | (1.6775 ± 0.122)e-5 | Bq/piece | U/Th 90% CL flip-flop limits; K central measurement and published Gaussian error. 1 kg/physical lens; mass source: “Lens mass  measured from cygno team”. [nEXO Table 6.1, printed p.141][lens] |
 | Sensors | G4_Si | Silicon | 0.002 | 0.0028 | 0.009 | Bq/kg | Retained table values; measurement/limit confidence not established by retained transcription. [Thesis Table 7.1][thesis] |
 | Resistors | ResistorFusedSilica, SiO2 | Completed MBNL, Suprasil 300/aSi/Ti/Pd | 3.1324317694119256e-8 | 4.770319948916886e-9 | 1.4155278222802016e-7 | Bq/reference-piece | Measurements: U 4.30±0.20 ppt, Th 2.00±0.16 ppt, natural K 7.90±0.20 ppb; analytical precision, not propagated. [Anker Table 9][resistor], [MacLellan Table IV row 60][radioassay] |
@@ -64,8 +64,8 @@ The Heraeus sample's exact optical grade and equivalence to a finished CYGNO
 lens are **not demonstrated**. Neither assay substitution verifies a change in
 manufacturing or optical performance. GEM transport remains 50 µm PMMA with
 5 µm copper skins; lens transport remains the existing SiO2 cylinder at
-2.65 g/cm³. The vessel is PMMA at 1.190 g/cm³ with closed 5 mm walls and
-unchanged dimensions and placement, using the same SNO assay as the GEM cores.
+2.65 g/cm³. The vessel is electroformed copper (`G4_Cu`, 8.96 g/cm³) with closed
+5 mm walls and unchanged dimensions and placement, using the EFCu assay.
 
 Resistor concentrations use a nominal tube: length 17 mm, OD 6 mm, ID 4 mm,
 density 2.20 g/cm³, mass 0.000587477826221 kg. Convert once to Bq/reference-piece
@@ -89,7 +89,7 @@ Scale contributions before category sums. Group-Poisson errors do not propagate
 assay uncertainty or geometry/model uncertainty.
 
 **Rebuild and use fresh internal and external campaigns in new directories.**
-The PMMA vessel changes particle transport. Stored matrices, fingerprints and
+The copper vessel sets particle transport. Stored matrices, fingerprints and
 checksums remain immutable; existing output keeps its original scientific
 identity and must not be relabeled or reweighted into this configuration.
 

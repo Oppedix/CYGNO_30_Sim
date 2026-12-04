@@ -12,9 +12,9 @@ Geant4 lens transport is unchanged. `uniform-volume-v1` and chain controls remai
 **Every v4 contribution needs new transport in a new campaign directory.**
 Old results and manifests retain their original identities.
 
-The default combines SNO acrylic U/Th limits for GEM cores and the **5 mm PMMA
-vessel** (unreported K omitted under an optimistic zero assumption), and Heraeus
-quartz lens U/Th/K. Lens mass source: “Lens mass  measured from cygno team”.
+The default combines SNO acrylic U/Th limits for GEM cores (unreported K omitted
+under an optimistic zero assumption), a **5 mm electroformed-copper vessel** with
+EFCu U/Th, and Heraeus quartz lens U/Th/K. Lens mass source: “Lens mass  measured from cygno team”.
 Vessel dimensions and lens transport are unchanged. Fresh internal output directories are required: existing
 campaign matrices, fingerprints and checksums cannot be edited or reweighted
 through the current CLI. Rebuild after updating the checkout so compiled-source

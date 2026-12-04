@@ -16,10 +16,10 @@ vessel's outer half-size and both signs of the full occupied module envelope,
 plus **10 mm clearance**. The module envelope includes the external optics and
 sensors. The four adjacent World-daughter Boolean shells are
 `ExternalCu0..3`, innermost first, with inner half-sizes h+50i mm and outer
-half-sizes h+50(i+1) mm. Shield material is `G4_Cu`; the common vessel is PMMA.
+half-sizes h+50(i+1) mm. Material is the same `G4_Cu` as the common vessel.
 All six faces are closed. There are no intentional gaps between copper layers,
 and total nominal thickness normal to a flat face is 200 mm. Diagonal paths
-are longer. The 5 mm PMMA vessel is additional detector material.
+are longer. The 5 mm Cu vessel is additional detector material.
 
 | Layout | Inner cavity half-size [mm] | Outer shield half-size [mm] |
 |---|---|---|
