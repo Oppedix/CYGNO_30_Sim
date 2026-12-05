@@ -59,8 +59,9 @@ compiled separately on an analysis machine, as shown in their
 `internal/` preserves relative symlinks to the historical `study/`, `config/`,
 `analysis/` and validation paths; keep those links when copying the checkout.
 
-For CNAF batch submission of the existing runners, see the
-[CNAF frozen-asset replica submissions](condor/README.md).
+For CNAF Tier1 queue submission of the existing runners (external replicas, and
+complete internal campaigns of smoke/qualification size), see the
+[CNAF queue submissions](condor/README.md).
 
 ## Technical references
 

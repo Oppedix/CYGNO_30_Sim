@@ -101,6 +101,6 @@ python3 study/simulate.py --config config/study/cygno-11x7-v4.json --list
 
 See the [internal guide](../internal/README.md), [cluster/CNAF commands](../internal/docs/WORKFLOW.md)
 and [validation gates](TWO_STAGE_VALIDATION.md). `internal/cluster/run.sh` runs
-the internal campaign inside an allocated node; `condor/submit_replicas.sh` is
-an **external-only** frozen-replica submitter. Historical specifications remain
+the internal campaign inside an allocated node; `condor/subber_geant4.sh internal`
+submits a smoke/qualification-size one as one CNAF queue job ([guide](../condor/README.md)). Historical specifications remain
 in [history](history/DETECTOR_MODELS.md).

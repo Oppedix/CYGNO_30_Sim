@@ -146,7 +146,7 @@ set `CYGNO_BUILD` to your actual compatible build containing `rdecay01` and
 `geometry_quantities`, or compile both there. For internal allocated-node execution use
 [`internal/cluster/run.sh`](../internal/docs/WORKFLOW.md); it runs the existing
 internal campaign runner and mandatory decay preflight. The
-[CNAF HTCondor instructions](../condor/README.md) support **external replicas only**. The scripts transfer frozen
+[CNAF HTCondor instructions](../condor/README.md) submit external replicas and smoke/qualification-size internal campaigns. The scripts transfer frozen
 assets and return complete campaign archives
 through the proven CYGNO S3 mechanism; workers do not need the private workspace
 or CNAF storage mounted. Asset preparation and fresh-terminal submission use

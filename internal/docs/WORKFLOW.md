@@ -17,8 +17,9 @@ The current v4 default has a **5 mm electroformed-copper vessel** with the EFCu
 assay, and lens normalization using **1 kg per physical piece**. Rebuild and use
 fresh internal and external output directories for the vessel transport change.
 Keep stored matrices, fingerprints and checksums intact.
-`condor/submit_replicas.sh` submits external replicas only; use the internal
-wrapper below for component radioactivity.
+The wrapper below runs on an interactive node and is the production path. A
+smoke or qualification campaign (up to about 100k primaries per contribution)
+can instead be one CNAF Tier1 queue job; see [internal campaigns on the queue](../../condor/README.md#6-internal-campaigns-one-job--one-complete-campaign).
 
 First select the [private Linux setup](../../docs/SETUP.md#private-linux-simulation-environment)
 or the [CNAF setup](../../docs/SETUP.md#cnaf-analysis-worker). On the execution

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verified uncompressed external campaign tar; safe, no-overwrite restoration."""
+"""Verified uncompressed external campaign tar; safe, no-overwrite restoration of external and internal archives."""
 from pathlib import Path
 import os
 import sys
@@ -9,6 +9,7 @@ if __package__ in (None, ''):
 from study import runtime as rt
 from study.source_matrix import require
 from study.archive import checksums, archive_inventory, extract
+from study.campaign import validate_campaign
 from external.study.simulate import check_campaign
 
 
@@ -35,7 +36,8 @@ def restore(archive, output):
     archive_inventory(archive)
     staging = output.with_name(output.name+'.partial'); staging.mkdir(parents=True, exist_ok=False)
     root = extract(archive, staging)
-    check_campaign(root)
+    # Internal archives (study/simulate.py --archive) must hold every contribution.
+    (check_campaign if 'external_campaign_version' in rt.read(root/'campaign.json') else validate_campaign)(root)
     root.rename(output); staging.rmdir()
     print('Restored complete campaign: '+str(output))
 

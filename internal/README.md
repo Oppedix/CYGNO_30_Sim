@@ -79,9 +79,11 @@ Use [the cluster recipe](docs/WORKFLOW.md#cluster-entry-point), which defines ev
 wrapper variable and invokes **`internal/cluster/run.sh`**. It uses the same
 build, config and production rules as above. For the private workspace and CNAF
 storage paths, see [common setup](../docs/SETUP.md). This internal cluster
-entry point still needs accessible source/build/storage. The replacement
-[CNAF transfer submitter](../condor/README.md) supports external replicas only;
-it does not submit internal multi-contribution campaigns.
+entry point still needs accessible source/build/storage. Smoke and
+qualification campaigns (up to about 100k primaries per contribution) can
+instead run as **one CNAF Tier1 queue job**; see
+[internal campaigns on the queue](../condor/README.md#6-internal-campaigns-one-job--one-complete-campaign).
+Production campaigns are too large for one job's upload and stay on this recipe.
 
 ## C++ ROOT compact analysis
 

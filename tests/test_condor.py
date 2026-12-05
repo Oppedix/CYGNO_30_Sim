@@ -11,6 +11,7 @@ from unittest.mock import patch
 from study import runtime as rt
 from condor.campaign_transfer import pack,restore
 from test_external_merge import completed
+from fixtures import campaign_fixture, fake_invoke
 
 
 class CondorTests(unittest.TestCase):
@@ -68,15 +69,16 @@ class CondorTests(unittest.TestCase):
             self.assertFalse((base/'escaped').exists())
 
     def setup_site(self,base):
-        scripts=base/'scripts';scripts.mkdir();assets=base/'assets';assets.mkdir()
+        scripts=base/'repo/condor';scripts.mkdir(parents=True);assets=base/'assets';assets.mkdir()
         (assets/'worker-assets.tar').write_bytes(b'synthetic-asset-not-a-worker')
         (assets/'worker-assets.tar.sha256').write_text(rt.digest(assets/'worker-assets.tar')+'  worker-assets.tar\n')
         (assets/'run_geant4_worker.sh').write_text('# synthetic worker fixture\n')
         (assets/'submission-assets.sha256').write_text((assets/'worker-assets.tar.sha256').read_text()+rt.digest(assets/'run_geant4_worker.sh')+'  run_geant4_worker.sh\n')
         creator=base/'subcreator.sh'
-        creator.write_text('''[[ $CPUs == 1 && $BACKET == cygno-sim && $EXECUTE == run_geant4_worker.sh ]]
-[[ ${#FILENAMES[@]} == 2 && ${FILENAMES[0]} == *.tar && ${FILENAMES[1]} == *.tar.sha256 ]]
+        creator.write_text('''[[ $BACKET == cygno-sim && $ENDPOINT_URL == https://s3.cr.cnaf.infn.it:7480/ ]]
 printf '%s %s %s %s\\n' "$BATCHNAME" "$ARGUMENTS" "$TAG" "$CE" >> "$TEST_CALLS"
+printf 'CPUs=%s|IMAGE=%s|EXECUTEPATH=%s|EXECUTE=%s|OTHERFILE=%s|FILENAMES=%s\\n' "$CPUs" "$IMAGE" "$EXECUTEPATH" "$EXECUTE" "$OTHERFILE" "${FILENAMES[*]}" >> "$TEST_CALLS.env"
+pwd -P >> "$TEST_CALLS.cwd"
 export CONFOUTPATH=/synthetic
 ''')
         submit=base/'cygno_htc'
@@ -128,3 +130,109 @@ echo 'SYNTHETIC job identifier 123.0'
             root=Path(tmp);(root/'worker-assets.tar').write_bytes(b'corrupted')
             r=subprocess.run(['bash',str(rt.REPO/'condor/run_geant4_worker.sh'),'0'*64,'gamma','sample','2','42'],cwd=root,capture_output=True,text=True)
             self.assertNotEqual(r.returncode,0);self.assertFalse((root/'runtime').exists())
+
+    def interface(self,base,assets,cpus,files):
+        return (f'CPUs={cpus}|IMAGE=/cvmfs/sft-cygno.infn.it/dockers/images/cygno-wn_v2.4.sif|EXECUTEPATH={assets}|'
+                f'EXECUTE=run_geant4_worker.sh|OTHERFILE={assets}/worker-assets.tar|FILENAMES={files}')
+
+    def test_external_request_exports_unchanged_interface(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);scripts,env=self.setup_site(base);sha=rt.digest(base/'assets/worker-assets.tar')
+            r=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'gamma','ext-r01','1000000000','730000001'],env=env,capture_output=True,text=True)
+            self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+            self.assertRegex((base/'calls').read_text(),rf'^G4_ext-r01 {sha} gamma ext-r01 1000000000 730000001 Users/goppedis/SolarNu/ext-r01/[0-9a-f]{{32}} 2\n$')
+            self.assertEqual((base/'calls.env').read_text(),self.interface(base,base/'assets',1,'ext-r01.tar ext-r01.tar.sha256')+'\n')
+            self.assertTrue((base/'state/seeds/730000001').is_dir())
+            self.assertEqual((base/'calls.cwd').read_text(),f"{(base/'state/ext-r01').resolve()}\n")
+            self.assertIn('seed=730000001 primaries=1000000000 CE=2',(base/'state/ext-r01/request.txt').read_text())
+            # Internal argument shape is not an external request.
+            bad=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'gamma','ext-r02','1000'],env=env,capture_output=True,text=True)
+            self.assertEqual(bad.returncode,2);self.assertFalse((base/'state/ext-r02').exists())
+
+    def test_internal_request_one_campaign_job_and_retry_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);scripts,env=self.setup_site(base);sha=rt.digest(base/'assets/worker-assets.tar')
+            command=['bash',str(scripts/'subber_geant4.sh'),'internal','int-smoke','1000']
+            r=subprocess.run(command,env=env,capture_output=True,text=True)
+            self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+            self.assertRegex((base/'calls').read_text(),rf'^G4_int-smoke {sha} internal int-smoke 1000 8 Users/goppedis/SolarNu/int-smoke/[0-9a-f]{{32}} 2\n$')
+            self.assertEqual((base/'calls.env').read_text(),self.interface(base,base/'assets',8,'int-smoke.tar.gz int-smoke.tar.gz.sha256')+'\n')
+            self.assertFalse((base/'state/seeds').exists())
+            self.assertEqual((base/'calls.cwd').read_text(),f"{(base/'state/int-smoke').resolve()}\n")
+            inside=subprocess.run(command[:3]+['int-inside','10'],env=env|dict(CYGNO_SUBMISSIONS=str(scripts/'ledger')),capture_output=True,text=True)
+            self.assertNotEqual(inside.returncode,0);self.assertIn('outside the checkout',inside.stderr)
+            retry=subprocess.run(command,env=env,capture_output=True,text=True)
+            self.assertNotEqual(retry.returncode,0);self.assertIn('already reserved',retry.stderr)
+            self.assertEqual(len((base/'calls').read_text().splitlines()),1)
+            r=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'internal','int-prod','3000000','3'],env=env|dict(CYGNO_CPUS='16'),capture_output=True,text=True)
+            self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+            self.assertRegex((base/'calls').read_text().splitlines()[1],rf' internal int-prod 3000000 16 \S+ 3$')
+            self.assertTrue((base/'calls.env').read_text().splitlines()[1].startswith('CPUs=16|'))
+            for cpus in ('0','x','-1'):
+                bad=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'internal','int-bad','10'],env=env|dict(CYGNO_CPUS=cpus),capture_output=True,text=True)
+                self.assertEqual(bad.returncode,2,cpus);self.assertFalse((base/'state/int-bad').exists())
+            bad=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'internal','int-bad','10','730000001','2'],env=env,capture_output=True,text=True)
+            self.assertEqual(bad.returncode,2)
+            self.assertEqual(len((base/'calls').read_text().splitlines()),2)
+
+    def run_worker(self,base,status=0,old_python=False,**extra):
+        # Fake python3/ldd on PATH: exercises only the shell contract, never Geant4.
+        job=base/'job';job.mkdir();shims=base/'bin';shims.mkdir();runtime=base/'runtime'
+        (runtime/'build').mkdir(parents=True)
+        for name in ('rdecay01','geometry_quantities'):(runtime/'build'/name).write_text('synthetic')
+        with tarfile.open(job/'worker-assets.tar','w') as tar:tar.add(runtime/'build',arcname='build')
+        (shims/'ldd').write_text('#!/usr/bin/env bash\necho "linux-vdso.so.1 (0x0)"\n')
+        (shims/'python3').write_text('''#!/usr/bin/env bash
+if [[ $1 == -c ]]; then [[ $TEST_OLD_PYTHON == 0 ]] || exit 1; [[ $2 == *print* ]] && echo 3.11.0; exit 0; fi
+printf '%s | PYTHONPATH=%s G4LEDATA=%s G4NEUTRONXSDATA=%s\\n' "$*" "${PYTHONPATH-unset}" "${G4LEDATA-unset}" "${G4NEUTRONXSDATA-unset}" >> "$TEST_CALLS"
+if [[ $* == *study/simulate.py* ]]; then
+  echo synthetic > int-smoke.tar.gz; sha256sum int-smoke.tar.gz > int-smoke.tar.gz.sha256
+  exit "$TEST_STATUS"
+fi
+''')
+        for shim in shims.iterdir():shim.chmod(0o755)
+        env=os.environ|dict(PATH=f'{shims}:{os.environ["PATH"]}',TEST_CALLS=str(base/'calls'),TEST_STATUS=str(status),
+                            TEST_OLD_PYTHON=str(int(old_python)),PYTHONPATH='/lcg/python',G4LEDATA='/lcg/G4EMLOW',G4NEUTRONXSDATA='/lcg/G4NEUTRONXS')|extra
+        r=subprocess.run(['bash',str(rt.REPO/'condor/run_geant4_worker.sh'),rt.digest(job/'worker-assets.tar'),'internal','int-smoke','1000','8'],
+                         cwd=job,env=env,capture_output=True,text=True)
+        calls=(base/'calls').read_text().splitlines() if (base/'calls').exists() else []
+        return r,job,calls
+
+    def test_internal_worker_runs_whole_campaign_in_clean_python(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r,job,calls=self.run_worker(Path(tmp))
+            self.assertEqual(r.returncode,0,r.stdout+r.stderr);self.assertIn('SUCCESS: int-smoke.tar.gz',r.stdout)
+            self.assertIn('Using Python '+str(Path(tmp)/'bin/python3'),r.stdout)
+            clean=f' | PYTHONPATH=unset G4LEDATA={job.resolve()}/runtime/datasets/G4LEDATA G4NEUTRONXSDATA=unset'
+            self.assertEqual(calls,[f'runtime/source/condor/assets.py check {job.resolve()}/runtime'+clean,
+                                    'runtime/source/study/simulate.py --config runtime/source/config/study/cygno-11x7-v4.json --build runtime/build '
+                                    '--output int-smoke --primaries 1000 --jobs 8 --output-mode compact --archive'+clean])
+
+    def test_internal_worker_failures_leave_no_declared_output(self):
+        for status,extra,message in [(1,{},'WORKER FAILED'),(2,{},'WORKER FAILED'),(0,dict(CYGNO_MAX_ARCHIVE_BYTES='5'),'ARCHIVE TOO LARGE')]:
+            with self.subTest(status=status,extra=extra),tempfile.TemporaryDirectory() as tmp:
+                r,job,calls=self.run_worker(Path(tmp),status,**extra)
+                self.assertNotEqual(r.returncode,0,r.stdout+r.stderr);self.assertNotIn('SUCCESS',r.stdout);self.assertIn(message,r.stderr)
+                self.assertFalse(list(job.glob('int-smoke.tar*')))
+
+    @unittest.skipIf(subprocess.run(['/usr/bin/python3','-c','import sys; sys.exit(sys.version_info < (3, 10))'],capture_output=True).returncode==0
+                     if Path('/usr/bin/python3').exists() else False, 'this host has /usr/bin/python3 >= 3.10, so the fallback would succeed')
+    def test_worker_refuses_old_python_before_running(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r,job,calls=self.run_worker(Path(tmp),old_python=True)
+            self.assertEqual(r.returncode,1,r.stdout+r.stderr);self.assertIn('No Python >= 3.10',r.stderr)
+            self.assertIn('Python candidate '+str(Path(tmp)/'bin/python3')+': unusable',r.stdout);self.assertEqual(calls,[])
+
+    def test_internal_archive_restores_only_complete_campaigns(self):
+        from study import simulate
+        from study.archive import package
+        from study.campaign import validate_campaign
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);root=base/'int-smoke';cfg,matrix,campaign=campaign_fixture(root)
+            with patch.object(rt,'invoke',side_effect=fake_invoke):
+                for row in matrix['contributions']:simulate.run_job(root,row,cfg,campaign,'fixture')
+            simulate.update_campaign(root,campaign,matrix)
+            archive=package(root)
+            restore(archive,base/'restored')
+            self.assertEqual(len(validate_campaign(base/'restored')),len(matrix['contributions']))
+            with self.assertRaises(ValueError):restore(archive,base/'restored')
