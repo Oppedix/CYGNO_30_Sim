@@ -18,14 +18,14 @@ artifacts and frozen replicas are immutable.
 > path has been submitted to the CNAF Tier1 queue yet; only the site commands
 > themselves are proven (by another CYGNO production). The first real submission
 > is the smoke test, and the first thing it checks is the worker's Python: the
-> site's generated `execute.sh` sources LCG_105 (whose `python3` is probably 3.9)
+> site's generated `execute.sh` sources LCG_105 (whose `python3` is 3.9.12)
 > before our worker runs, so the worker uses the first of `python3`,
 > `/usr/bin/python3` that is ≥3.10, with `PYTHONPATH`/`PYTHONHOME` and the LCG
 > Geant4 dataset variables removed, and prints which one it chose. Whether the
 > image's `/usr/bin/python3` qualifies is unverified. Other open risks: the size
-> of `worker-assets.tar` (it holds the Geant4 datasets and travels with **every**
-> job); each output is uploaded with one presigned PUT, normally capped at 5 GB
-> (not confirmed for this site), which is why one internal job can only carry a
+> of `worker-assets.tar` (it holds the 2.1 GB of Geant4 datasets and travels with
+> **every** job); the site uploader sends each output as one presigned PUT, which
+> S3 normally caps at 5 GB (this site's limit is not known), which is why one internal job can only carry a
 > campaign up to about 100k primaries per contribution, and why the size of a
 > 1B-primary external replica tar also needs checking; whether an 8-CPU request
 > is accepted; and the site wall-time, memory and scratch limits, none of which
@@ -45,6 +45,9 @@ source /cvmfs/sft-cygno.infn.it/config/cygno_htc -s "$CONFOUTPATH/sub" "$CE"
 There are no `.sub` files, `site.conf`, native scheduler commands or mounted-worker
 workspace assumptions. The site interface deliberately spells the bucket `BACKET`.
 **Submit from a fresh CYGNO Jupyter terminal without running `cygno_setup`.**
+The terminal must be in Tier1 mode (`SINGULARITY` set, as `cygno_htc -t` does):
+only then does the site add the worker image to the job, so the submit script
+refuses otherwise.
 Compiling/freezing assets is a separate terminal with the Geant4 environment active.
 All commands below are instructions for CNAF, not evidence of a live submission.
 
@@ -197,7 +200,8 @@ records the worker's exit code as `Main program return: N` in
 the upload anyway. A job succeeded only if that line says `0`, its output ends
 with `SUCCESS: ...`, and both declared files exist at the S3 destination. On any
 failure the worker deletes its declared outputs first, so nothing is uploaded
-under those names.
+under those names. The `copy file ...: 0` lines in the same log prove nothing:
+the site uploader exits 0 even when the upload fails.
 
 First-production diagnostics: SHA failure means changed/corrupt transferred
 assets; `not found`/GLIBC/GLIBCXX/loader/ELF errors mean image/system ABI; Python

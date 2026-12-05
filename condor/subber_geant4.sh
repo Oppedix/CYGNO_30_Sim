@@ -20,6 +20,8 @@ else
 fi
 [[ $SAMPLE =~ ^[a-zA-Z0-9_-]+$ && $EVENTS =~ ^[1-9][0-9]*$ && $CE =~ ^[1-9][0-9]*$ ]]
 (( ${#EVENTS} <= 10 && ${#SEED} <= 10 && ${#CE} <= 3 && EVENTS <= 2147483647 && SEED <= 2000000000 ))
+# The site's subcreator.sh adds the worker image only in Tier1 mode; without it the job has no image.
+[[ -n ${SINGULARITY:-} ]] || { echo 'REFUSED: Tier1 mode is off (SINGULARITY is unset); enable it with the site command "cygno_htc -t" first' >&2; exit 1; }
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 G4LAB=${G4LAB:-/private/SolarNu/MC30/geant4-private}
 ASSETS=${CYGNO_ASSETS:-$G4LAB/condor-assets}

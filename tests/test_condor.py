@@ -89,8 +89,15 @@ echo 'SYNTHETIC job identifier 123.0'
         for name in ('subber_geant4.sh','submit_replicas.sh'):
             text=(rt.REPO/'condor'/name).read_text().replace('/cvmfs/sft-cygno.infn.it/config/lib/subcreator.sh',str(creator)).replace('/cvmfs/sft-cygno.infn.it/config/cygno_htc',str(submit))
             (scripts/name).write_text(text)
-        env=os.environ | dict(CYGNO_ASSETS=str(assets),CYGNO_SUBMISSIONS=str(base/'state'),TEST_CALLS=str(base/'calls'))
+        env=os.environ | dict(CYGNO_ASSETS=str(assets),CYGNO_SUBMISSIONS=str(base/'state'),TEST_CALLS=str(base/'calls'),SINGULARITY='true')
         return scripts,env
+
+    def test_submission_refused_outside_tier1_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp);scripts,env=self.setup_site(base);del env['SINGULARITY']
+            r=subprocess.run(['bash',str(scripts/'subber_geant4.sh'),'internal','smoke','1000'],env=env,capture_output=True,text=True)
+            self.assertEqual(r.returncode,1);self.assertIn('Tier1 mode is off',r.stderr)
+            self.assertFalse((base/'state').exists())
 
     def test_nine_independent_requests_ids_seeds_destinations_and_retry_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
