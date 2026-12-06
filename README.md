@@ -20,7 +20,10 @@ C14 and Rn222 gas contamination (24 contributions), with documented
 The measured mass is **1 kg per physical lens** (mass source:
 “Lens mass  measured from cygno team”); Geant4 lens geometry
 and transport remain unchanged. External gamma/neutron sources use this same
-detector with their separate physics and environmental normalization.
+detector with their separate physics and environmental normalization; their
+output is grouped, cut and plotted exactly like internal output (e-/e+ groups,
+20 mm fiducial and topology cuts, same tables and figures), in one
+`External gamma`/`External neutron` category.
 
 The default vessel is a **5 mm electroformed-copper shell** (`G4_Cu`, 8.96 g/cm³)
 with its existing dimensions, assayed with the EFCu U/Th values; absent K is
@@ -52,10 +55,9 @@ cmake -S . -B "$CYGNO_BUILD" -DCMAKE_BUILD_TYPE=Release \
 cmake --build "$CYGNO_BUILD" --target rdecay01 geometry_quantities --parallel
 ```
 
-This is the only detector build. The two standalone C++ ROOT analyzers are
-compiled separately on an analysis machine, as shown in their
-[internal](analysis/common_c++/README.md#compile) and
-[external](external/analysis/common_c++/README.md#compile) guides.
+This is the only detector build. The standalone C++ ROOT analyzer, used for
+both internal and external campaigns, is compiled separately on an analysis
+machine, as shown in its [guide](analysis/common_c++/README.md#compile).
 `internal/` preserves relative symlinks to the historical `study/`, `config/`,
 `analysis/` and validation paths; keep those links when copying the checkout.
 

@@ -153,7 +153,7 @@ void RunAction::BeginOfRunAction(const G4Run*)
     analysisManager->FillNtupleSColumn(3,0,cygno::output::Mode());
     analysisManager->FillNtupleIColumn(3,1,cygno::output::schemaVersion);
     analysisManager->FillNtupleSColumn(3,2,cygno::output::timingDefinition);
-    analysisManager->FillNtupleSColumn(3,3,cygno::simulation::Processing());
+    analysisManager->FillNtupleSColumn(3,3,cygno::output::processingVersion);
     analysisManager->AddNtupleRow(3);
     if (fSimulationNtuple>=0) {
       analysisManager->FillNtupleSColumn(fSimulationNtuple,0,"external");

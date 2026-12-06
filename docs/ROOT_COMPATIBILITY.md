@@ -22,41 +22,24 @@ ROOT **6.30.02 (CNAF baseline)** and **6.40.x** remain supported. This record
 concerns analysis only: detector geometry, transport/physics, activities,
 normalization, selections and existing campaign products are unchanged.
 
-## External logical joins and CNAF replacement, 2026-11-01
+## External campaigns and joins
 
-The external-only `external/merge/AnalyzeExternal.cpp` entry point includes
-`external/analysis/common_c++/AnalyzeExternal.cpp` unchanged (SHA256
-`3c5daebfda29825a6551d76d949c9488f50f35ef8fd26be76fc8920f3ef83ec7`).
-Its standalone dispatch executes the original implementation. Logical joins
-sum per-member integer primary-event counts and normalize once by the combined
-generated-primary denominator; all original event namespaces remain separate.
-The new code uses only the established JSON `child`, `has_child`, `val` and
-serialization interfaces, keeps `-ffp-contract=off`, and introduces no `is_null`.
-Internal analysis, canonical bins and transport inputs were not modified.
+There is no separate external analyzer. `analysis/common_c++/AnalyzeCompactCampaign.cpp`
+detects an external campaign or a logical join and runs the internal analysis
+on it (one contribution per member file, one flux scale from the summed
+generated primaries; see the [native guide](../analysis/common_c++/README.md#external-campaigns)).
+The external loading uses only JSON interfaces the internal code already uses
+(`has_child`, `children`, `child`, `num_children`, `is_map`, `val`,
+`val_double`, `writeJSON`), keeps `-ffp-contract=off` and introduces no
+`is_null`. Internal results are unchanged: `test_topology.py` with
+`CYGNO_HISTORICAL_BINARY` pointing to the previous analyzer compares every saved
+histogram, tree and figure, and `summary.txt`/`cutflow.md` are byte-identical.
 
-Actual final checks for this change:
-
-| Environment | Executed checks | Result |
-|---|---|---|
-| Local ROOT 6.40.04, macOS arm64, Apple Clang | Full offline `tests/` suite | 93 tests: 85 passed, 8 optional skips |
-| Official `rootproject/root:6.30.02-ubuntu22.04`, Linux amd64 under Docker on Apple Silicon, GCC 11.4 | `test_external_merge.py`, `test_condor.py`, `test_external.py` | 19 tests passed (6 + 6 + 7); actual original and new entry-point compilation/execution |
-
-Both versions execute the joined C++ analysis on synthetic 1B and 1.5B campaign
-denominators (2.5B total), compare all count bins, annual rates/Poisson variances
-and exact window counters against an independent Python count reference, test
-single-campaign dispatch, and reject changed originals. Python tests additionally
-cover failed/incompatible campaigns, duplicates, source/build evidence and
-checksummed safe restoration. Submission tests substitute explicitly synthetic
-site responses to check the supplied shell interface and partial-failure handling.
-All new shell entry points pass `bash -n`; Python compilation and `git diff --check`
-pass. No optional Geant4 test was enabled; no new transport was run.
-
-These tests establish local software/ROOT compatibility, **not** CNAF submissions,
-worker-image compatibility, worker Python/ABI, site resource limits, S3 upload
-limits/credentials or S3-to-Jupyter-mount mapping. No live CNAF environment was
-accessed. The original CNAF 1B campaign's seed/build remain unknown. Other
-6.40.x patch releases were not available for execution. See the
-[submission guide](../condor/README.md) and [join guide](../external/merge/README.md).
+Executed for this change on 2026-12-05: local ROOT 6.40.04, macOS arm64, Apple
+Clang (`test_external.py`, `test_external_merge.py`, `test_topology.py`, full
+offline suite). The external branch was **not** compiled or run under ROOT
+6.30.02 for this change; rerun the focused suites below in the 6.30.02 image or
+on CNAF before relying on it there. No live CNAF environment was accessed.
 
 ## Fixes and audit
 
@@ -83,15 +66,15 @@ plotters and the per-volume macro. Normal native fills are retained where
 the bin agrees. Otherwise the correct bin is filled while retaining the
 original energy moments, entry count and unit-weight errors. This preserves
 the current 6.40 results and makes older ROOT use the same analysis definition.
-The internal analyzer already indexes these bins explicitly; external uses
-its own unchanged 1-keV primary-event definition.
+The internal analyzer already indexes these bins explicitly, for internal and
+external campaigns alike.
 
 ## Actual environments and checks
 
 | Environment | Compiler/standard from ROOT | Actual compilation and execution |
 |---|---|---|
-| Official `rootproject/root:6.30.02-ubuntu22.04`, Linux amd64 under Docker on Apple Silicon | GCC 11.4, C++17 | Internal, external, four reference programs and compiled `PlotSpectrum.C` pass |
-| Local ROOT 6.40.04, macOS arm64 | Apple Clang 21, C++20 | Same seven programs pass |
+| Official `rootproject/root:6.30.02-ubuntu22.04`, Linux amd64 under Docker on Apple Silicon | GCC 11.4, C++17 | Internal analyzer, four reference programs and compiled `PlotSpectrum.C` pass (before the external branch was added) |
+| Local ROOT 6.40.04, macOS arm64 | Apple Clang 21, C++20 | Same programs pass, including the external branch |
 
 The full offline suite passed in both environments: **81 tests, 73 passed,
 8 skipped** (optional constructed-geometry, transport and prebuilt-reference
@@ -128,9 +111,10 @@ Coverage:
   kg versus piece scaling, every 900/1200-bin edge and both adjacent floats,
   flow bins, entries, Poisson variances and original energy moments against
   Python; the compiled per-volume macro is exercised too.
-- External gamma and neutron configurations, current v4 compact/both storage,
-  historical models/layouts, recoil retention, primary-event spectra and
-  annual scaling against Python, figures and mixed-identity rejection.
+- External gamma and neutron campaigns and joins through the same analyzer:
+  compact/both storage, all models/layouts, exact per-run windows, rates and
+  category bins against Python, all four selections and figures, zero-hit
+  campaigns, mixed-identity rejection and refusal of the retired per-track files.
 
 These campaign inputs are labelled **synthetic software tests**, not new
 transport or a background-rate prediction. The saved real local gas/no-gas
@@ -174,8 +158,8 @@ the real CMake-generated header and existing `CYGNO_BUILD_ANALYSIS=ON` targets.
 No simulation or campaign data is used as writable test output.
 
 For standalone production binaries, use the existing
-[internal](../analysis/common_c++/README.md#compile) and
-[external](../external/analysis/common_c++/README.md#compile) commands.
+[analyzer](../analysis/common_c++/README.md#compile) commands; one binary serves
+internal and external campaigns.
 ROOT 6.30.02 requires both `-lRooFitHS3 -lRooFitJSONInterface`; this 6.40.04
 installation needs only `-lRooFitHS3`. Keep `-ffp-contract=off`, avoid fast math,
 and let `root-config --cflags` supply the installation's C++ standard (after

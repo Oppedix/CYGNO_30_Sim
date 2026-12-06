@@ -7,7 +7,8 @@ separate implementation. Python spectra/reporting and
 opt-in semantic oracle for the two additional detector-topology selections.
 
 Input is a **completed, unpacked v4 campaign (22 material contributions, or 24 with gas)** produced by
-`study/simulate.py` with compact output, campaign schema 3, output schema 1.
+`study/simulate.py` with compact output, campaign schema 3, output schema 1,
+or an **external campaign or join** (see [External campaigns](#external-campaigns)).
 The analyzer uses saved layouts, quantities and generated-primary accounting.
 `cygno-copper-cathode-v4` accepts `cygno-radioassay-v4` or the gas-enabled
 `cygno-radioassay-v4-gas-v1`, strictly matching the saved campaign flag.
@@ -111,7 +112,8 @@ instructions are isolated in [model history](../../docs/history/DETECTOR_MODELS.
 
 The output directory must not exist and must be outside the input campaign.
 The program reads the campaign without modifying it. It does not accept an
-individual ROOT file, an archive, partial campaigns, raw mode, or both mode.
+individual ROOT file, an archive, partial campaigns, raw mode, or internal both
+mode (external campaigns may be compact or both).
 It exits with status 0 after success and 1 on error, identifying the current
 contribution in its progress output.
 
@@ -161,6 +163,39 @@ The small metadata copies are compared directly. No large ROOT artifact hashes
 are computed, no simulation logs are rescanned, and no preflight is rerun.
 This is the fast analysis of an already trusted, completed campaign, not a
 replacement for `study/campaign.py`'s full integrity audit.
+
+## External campaigns
+
+A `campaign.json` with `external_campaign_version` (from
+`external/study/simulate.py`) or `external_join_version` (from
+`external/merge/merge.py`) is analysed as external, with the same command and
+options. Everything after loading is the internal code: groups, the 20 mm cut,
+the two topology selections, windows, bins, `summary.txt`, `cutflow.md`,
+`analysis.root` and all figures. Loading differs:
+
+- Each campaign (one ROOT file) is one contribution; a join lists its members by
+  absolute path. Groups and topology partners never cross files, so events of
+  two campaigns are never mixed.
+- One category, `External gamma` or `External neutron`, from the config particle.
+  No radioassay matrix, quantities or `normalization-scenario.json`.
+- Every contribution gets `scale = incident_rate_s × 31536000 / N`, with N the
+  generated primaries summed over all members. `incident_rate_s` is checked
+  against the saved flux, flux convention and source radius. The
+  `Normalization` tree records `Activity` = incident rate, unit
+  `incident primaries/s`, `Quantity` = 1.
+- Output mode must be `compact` or `both`. `RunMetadata` must carry
+  `environmental-surface-v1`; `SimulationMetadata` must match mode, shield,
+  physics list, source and shield hashes, and source radius.
+- Files with the retired `external-track-volumes-v1` processing are refused:
+  a fresh external campaign is needed.
+- Each member's `campaign.json` must equal the copy saved in the join, and its
+  `config.json`, `geometry.json` and attempt manifest must agree with it. As for
+  internal, no file is hashed; `external/merge/merge.py --verify` and the Python
+  external analysis do that.
+
+Titles and captions name particle and shield; there are no published references.
+Python `external/analysis/analyze.py` gives identical per-run counts, rates and
+category spectra for the no-cut and fiducial selections.
 
 ## Scientific rules preserved
 
@@ -501,8 +536,7 @@ the overlapping width of each regular bin; boundary bins are weighted only by
 their overlap, and underflow/overflow are excluded. Ties, including zeros,
 retain the canonical category order. Legends follow the same insertion order.
 Colors, names, saved histograms, normalization and numerical results are unchanged.
-External single-campaign and joined figures remain overlays: `total` already
-includes the other channels, whose energy spectra are not additive bin by bin.
+External campaigns draw the same stacks with their single category.
 
 `tests/test_topology.py` compiles the same source with only the added export
 calls removed and compares every saved ROOT histogram/content/error and tree

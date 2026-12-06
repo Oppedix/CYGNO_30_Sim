@@ -1,4 +1,4 @@
-// Standalone Samuele ER analysis of a completed, unpacked compact campaign.
+// Standalone Samuele ER analysis of a completed, unpacked compact campaign: internal, or external (single or joined).
 // From the repository root (ROOT built with RooFit/HS3 JSON support):
 //   g++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.cpp \
 //       -I. $(root-config --cflags --libs) -lRooFitHS3 -lRooFitJSONInterface \
@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -238,7 +239,7 @@ void exportRangeStack(const fs::path& stem, const std::vector<std::unique_ptr<TH
     saveFigure(canvas,stem);
 }
 void exportOverlay(const fs::path& stem, const TH1D& initial, const TH1D& final,
-                   const char* initialLabel) {
+                   const char* initialLabel, const std::string& title) {
     std::unique_ptr<TH1D> first(static_cast<TH1D*>(initial.Clone("overlay_initial")));
     std::unique_ptr<TH1D> last(static_cast<TH1D*>(final.Clone("overlay_final")));
     first->SetDirectory(nullptr); last->SetDirectory(nullptr);
@@ -249,7 +250,7 @@ void exportOverlay(const fs::path& stem, const TH1D& initial, const TH1D& final,
         if (h->GetBinContent(bin)>0) minimum=std::min(minimum,h->GetBinContent(bin));
     const bool nonempty=std::isfinite(minimum);
     canvas.SetLogy(nonempty);
-    first->SetTitle("Internal radioactivity: total normalized spectrum");
+    first->SetTitle((title + ": total normalized spectrum").c_str());
     first->GetXaxis()->SetTitle("Deposited energy [keV]");
     first->GetYaxis()->SetTitle("counts / keV / year");
     first->SetFillStyle(0); first->SetLineColor(TColor::GetColor("#0072B2")); first->SetLineWidth(2);
@@ -406,6 +407,534 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
     require(bool(report), "Cut-flow write failure");
 }
 
+// One compact ROOT file into one contribution: identity, accounting, historical
+// e-/e+ groups and the four nested selections. The caller sets the scale.
+struct FileIdentity {
+    std::string layout, geometryHash, model, policy, outputFormat;
+};
+const std::array<const char*, 5> accountingNames = {
+    "RunID", "RequestedEvents", "GeneratedPrimaries", "ProcessedEvents", "AbortedEvents"};
+void processFile(const fs::path& dataPath, const FileIdentity& expected, Contribution& result,
+                 const std::vector<std::array<double, 3>>& gasCenters, const std::array<double, 3>& gasSize,
+                 const TopologyParameters& parameters,
+                 const std::function<void(const std::array<int, 5>&)>& checkAccounting) {
+    // TFile opens a ROOT container. A TTree is its column-oriented table.
+    TFile input(dataPath.c_str(), "READ");
+    require(!input.IsZombie() && !input.TestBit(TFile::kRecovered), "Cannot open intact ROOT file: " + result.path);
+    auto& metadata = tree(input, "RunMetadata", true);
+    require(stringField(metadata, "Layout") == expected.layout && stringField(metadata, "GeometryHash") == expected.geometryHash &&
+            stringField(metadata, "DetectorModel") == expected.model && stringField(metadata, "SourcePolicy") == expected.policy,
+            "ROOT/campaign scientific identity mismatch: " + result.id);
+    auto& outputMetadata = tree(input, "OutputMetadata", true);
+    require(stringField(outputMetadata, "OutputFormat") == expected.outputFormat &&
+            stringField(outputMetadata, "CompactProcessingVersion") == "event-boundaries-and-eof-v2" &&
+            stringField(outputMetadata, "TimingDefinition") ==
+                "pre-step global time / ns; Geant4 event-relative, not inter-event time",
+            "Unsupported ROOT compact format");
+    int schema = 0;
+    branch(outputMetadata, "OutputSchemaVersion", "Int_t", &schema);
+    require(outputMetadata.GetEntry(0) > 0 && schema == 1, "Unsupported ROOT schema");
+    auto& accounting = tree(input, "RunAccounting", true);
+    std::array<int, 5> actual{};
+    for (size_t i = 0; i < actual.size(); ++i) branch(accounting, accountingNames[i], "Int_t", &actual[i]);
+    require(accounting.GetEntry(0) > 0, "Cannot read primary accounting");
+    checkAccounting(actual);
+    result.generated = actual[2];
+    require(actual[0] == 0 && actual[1] > 0 && actual[1] == actual[2] && actual[2] == actual[3] && actual[4] == 0,
+            "Invalid/incomplete generated-primary accounting");
+
+    auto& groups = tree(input, "Groups");
+    auto& volumes = tree(input, "GroupVolumes");
+    int event = 0, groupIndex = 0, volumeCount = 0;
+    branch(groups, "EventNumber", "Int_t", &event);
+    branch(groups, "GroupIndex", "Int_t", &groupIndex);
+    branch(groups, "VolumeCount", "Int_t", &volumeCount);
+    auto* particle = branch(groups, "ParticleName", "Char_t");
+    int volumeEvent = 0, volumeGroup = 0, order = 0, volumeNumber = 0;
+    double depositedMeV = 0., x = 0., y = 0., z = 0., firstTimeNs = 0.;
+    branch(volumes, "EventNumber", "Int_t", &volumeEvent);
+    branch(volumes, "GroupIndex", "Int_t", &volumeGroup);
+    branch(volumes, "VolumeOrder", "Int_t", &order);
+    branch(volumes, "VolumeNumber", "Int_t", &volumeNumber);
+    branch(volumes, "EnergyDeposit", "Double_t", &depositedMeV);
+    branch(volumes, "x_first", "Double_t", &x);
+    branch(volumes, "y_first", "Double_t", &y);
+    branch(volumes, "z_first", "Double_t", &z);
+    branch(volumes, "FirstHitTime_ns", "Double_t", &firstTimeNs);
+    for (auto* table : {&groups, &volumes}) {
+        table->SetCacheSize(16 * 1024 * 1024); // Bounded read-ahead for selected branches.
+        for (int i = 0; i < table->GetListOfBranches()->GetEntries(); ++i) {
+            const auto* b = table->GetListOfBranches()->At(i);
+            if (table->GetBranchStatus(b->GetName())) table->AddBranchToCache(b->GetName(), true);
+        }
+        table->StopCacheLearningPhase();
+    }
+    for (int cut = 0; cut < selectionCount; ++cut) result.raw[cut] = histogram(result.id + "_" + selections[cut]);
+    const Long64_t volumeEntries = volumes.GetEntries();
+    Long64_t nextVolume = 0;
+    int previousEvent = -1, previousGroup = -1;
+    std::vector<ERGroup> eventGroups; // At most ONE event, never a run-sized map.
+    // A fixed, tiny stamp array checks duplicate gas copies without allocating
+    // a container for every group. Tracks/TrackGroups are never opened.
+    std::vector<Long64_t> seenGas(gasCenters.size(), -1);
+    for (Long64_t entry = 0; entry < groups.GetEntries(); ++entry) {
+        // GetEntry reads this row's activated branches into the bound variables.
+        require(groups.GetEntry(entry) > 0, "Cannot read Groups entry");
+        ++result.processed; // Includes alpha-labeled historical groups.
+        require(event >= 0 && event < result.generated && event >= previousEvent &&
+                groupIndex == (event == previousEvent ? previousGroup + 1 : 0), "Invalid group identity/order");
+        if (event != previousEvent) {
+            fillEvent(eventGroups, result, parameters);
+            eventGroups.clear(); // Timing has no meaning between independent primaries.
+        }
+        previousEvent = event;
+        previousGroup = groupIndex;
+        require(volumeCount > 0 && volumeCount <= static_cast<int>(gasCenters.size()) &&
+                volumeCount <= volumeEntries - nextVolume, "Invalid VolumeCount/volume consumption");
+        const char* name = static_cast<TLeafC*>(particle)->GetValueString();
+        const bool accepted = std::strcmp(name, "e-") == 0 || std::strcmp(name, "e+") == 0;
+        if (!accepted) {
+            // Stored groups already implement the historical state machine.
+            // Skip their consecutive volume rows; there is nothing to regroup.
+            nextVolume += volumeCount;
+            continue;
+        }
+
+        // ------------------------------------------------------------
+        // 4. Reconstruct each stored group energy
+        // ------------------------------------------------------------
+        ERGroup reconstructed;
+        double& energy = reconstructed.energyKeV;
+        bool& fiducial = reconstructed.fiducial;
+        for (int v = 0; v < volumeCount; ++v) {
+            require(volumes.GetEntry(nextVolume++) > 0, "Cannot read GroupVolumes entry");
+            require(volumeEvent == event && volumeGroup == groupIndex && order == v,
+                    "GroupVolumes key/order mismatch");
+            require(volumeNumber >= 0 && volumeNumber < static_cast<int>(gasCenters.size()), "Invalid gas copy ID");
+            require(seenGas[volumeNumber] != entry, "Repeated gas copy within group");
+            seenGas[volumeNumber] = entry;
+            require(std::isfinite(depositedMeV) && std::isfinite(x) && std::isfinite(y) && std::isfinite(z) &&
+                    std::isfinite(firstTimeNs),
+                    "Nonfinite group volume");
+            // Multiply EACH MeV deposit before addition, in stored VolumeOrder.
+            // No sum-in-MeV-then-convert, reassociation, or fused multiply-add.
+            energy += depositedMeV * 1000.;
+            // A zero-energy touch is not a detectable second volume. Use the
+            // stored first position/time, even if the first step deposited zero.
+            if (depositedMeV > 0.) reconstructed.activeSites.push_back({x, y, z, firstTimeNs});
+
+            // ------------------------------------------------------------
+            // 5. Apply the 20 mm fiducial cut
+            // ------------------------------------------------------------
+            if (v == 0) {
+                const auto& center = gasCenters[volumeNumber];
+                fiducial = std::abs(x - center[0]) <= gasSize[0] / 2. - 20. &&
+                           std::abs(y - center[1]) <= gasSize[1] / 2. - 20. &&
+                           std::abs(z - center[2]) <= gasSize[2] / 2. - 20.;
+            }
+        }
+        require(std::isfinite(energy), "Nonfinite summed group energy");
+        eventGroups.push_back(std::move(reconstructed));
+    }
+    // 5b. Apply nested detector-topology cuts after collecting all ER groups.
+    // Reconstruction might merge a cross-module track; vetoing that topology
+    // is a complementary background-rejection study, with signal cost to test.
+    fillEvent(eventGroups, result, parameters); // Flush the final event, including EOF.
+    require(nextVolume == volumeEntries, "Unconsumed/orphan GroupVolumes rows");
+    for (int cut = 0; cut < selectionCount; ++cut) {
+        result.raw[cut]->ResetStats();
+        result.raw[cut]->SetEntries(result.counts[cut][0]);
+    }
+}
+
+// Report identity: everything the shared report needs besides the contributions.
+struct ReportIdentity {
+    fs::path campaignPath, outputPath;
+    std::string layout, fingerprint, coverage, title, caption, scaleConvention;
+    std::array<std::string, selectionCount> figureTitles;
+    std::string scenarioId, model; // Empty scenario: no radioassay normalization scenario (external).
+    std::vector<std::string> provenanceFiles;
+};
+
+// Sum categories, write ROOT/text/figures, publish atomically.
+int writeReport(const ReportIdentity& report, const std::vector<Contribution>& results,
+                const TopologyParameters& parameters, const std::string& topologyCaptionText) {
+    std::ostringstream topologyCaption;
+    topologyCaption << topologyCaptionText;
+    const fs::path& campaignPath = report.campaignPath;
+    const fs::path& outputPath = report.outputPath;
+    const std::string& layout = report.layout;
+    const std::string& coverage = report.coverage;
+    const std::string& scenarioId = report.scenarioId;
+    const std::string& model = report.model;
+    // ------------------------------------------------------------
+    // 7. Sum categories and produce the final spectra
+    // ------------------------------------------------------------
+    std::array<std::vector<std::unique_ptr<TH1D>>, selectionCount> categoryHistograms;
+    for (auto& histograms : categoryHistograms) histograms.resize(categories.size());
+    std::array<std::vector<std::array<double, bins + 2>>, selectionCount> variances;
+    for (auto& values : variances) values.resize(categories.size());
+    for (int cut = 0; cut < selectionCount; ++cut)
+        for (int c = 0; c < static_cast<int>(categories.size()); ++c) categoryHistograms[cut][c] = histogram(categories[c]);
+    for (const auto& result : results) {
+        const int category = std::find(categories.begin(), categories.end(), result.category) - categories.begin();
+        for (int cut = 0; cut < selectionCount; ++cut)
+            for (int bin = 0; bin <= bins + 1; ++bin) {
+                const double count = result.raw[cut]->GetBinContent(bin);
+                // Each contribution has its OWN activity/quantity/denominator.
+                // Normalize before addition; a category cannot use one common scale.
+                categoryHistograms[cut][category]->AddBinContent(bin, count * result.scale);
+                variances[cut][category][bin] += count * result.scale * result.scale;
+            }
+    }
+
+    // Only publish a directory after every input and every output has succeeded.
+    // A failure during output leaves an explicitly named .partial directory.
+    const fs::path staged = outputPath.string() + ".partial";
+    fs::create_directories(outputPath.parent_path());
+    require(fs::create_directory(staged), "Staging directory already exists: " + staged.string());
+    TFile output((staged / "analysis.root").c_str(), "CREATE");
+    require(!output.IsZombie(), "Cannot create analysis.root");
+    std::ofstream summary(staged / "summary.txt");
+    require(bool(summary), "Cannot create summary.txt");
+    summary << std::setprecision(17) << "Campaign: " << campaignPath << "\nLayout: " << layout
+            << "\nFingerprint: " << report.fingerprint << "\nCoverage: " << coverage << "\n"
+            << report.scaleConvention << "\n"
+            << "Windows: all; E>10; 10<E<=400; E<0; 0<=E<2000; E>=2000 (keV)\n"
+            << "Errors: Poisson historical-group counts; no assay/geometry uncertainty.\n"
+            << "Trusted completed campaign: no artifact hashing or track relationship validation.\n\n";
+    summary << "Topology: " << topologyCaption.str()
+            << "; idealized prompt spatial multi-site / Compton-like topology, ER partners only.\n"
+            << "Active volume: total deposit > 0; exactly one required.\n"
+            << "Compact blind spot: distinct sites in the same historical group AND gas volume.\n\n";
+    auto* provenance = output.mkdir("provenance");
+    provenance->cd();
+    TNamed("CampaignPath", campaignPath.c_str()).Write();
+    TNamed("Layout", layout.c_str()).Write();
+    TNamed("CampaignFingerprint", report.fingerprint.c_str()).Write();
+    if (!scenarioId.empty()) TNamed("NormalizationScenario", scenarioId.c_str()).Write();
+    TNamed("DetectorModel", model.c_str()).Write();
+    if (!scenarioId.empty()) {
+        const std::string normalizationScenario = "{\"schema_version\":1,\"scenario_id\":\"" + scenarioId +
+            "\",\"detector_model\":\"" + model + "\",\"simulation_matrix_id\":\"" + scenarioId +
+            "\",\"interpretation\":\"simulation-matrix-activities-on-matching-transport\"}\n";
+        TObjString(normalizationScenario.c_str()).Write("normalization-scenario.json");
+        std::ofstream scenarioFile(staged / "normalization-scenario.json");
+        scenarioFile << normalizationScenario;
+        scenarioFile.close();
+        require(bool(scenarioFile), "Normalization scenario write failure");
+        summary << "Normalization scenario: " << scenarioId << "\n";
+    }
+    summary << "Detector model: " << model << "\n\n";
+    TNamed("ROOTVersion", gROOT->GetVersion()).Write();
+    TParameter<double>("CoincidenceWindow_ns", parameters.coincidenceNs).Write();
+    TParameter<double>("MultisiteDistance_mm", parameters.distanceMm).Write();
+    TNamed("TopologyConvention", (topologyCaption.str() +
+        "; same-event other ER groups only; active volume deposit > 0; first stored position/time; "
+        "idealized feasibility cut, no truth-process veto; same-group/same-volume blind spot").c_str()).Write();
+    TNamed("HistogramConvention", "900 bins [0,2000); category regular bins counts/keV/year; flows counts/year").Write();
+    for (const auto& name : report.provenanceFiles)
+        TObjString(readText(campaignPath / name).c_str()).Write(name.c_str());
+    output.cd();
+
+    // Small TTrees preserve exact integer counts independently of binning and
+    // weighted rates. The strings below are output object branches owned by us.
+    TTree exact("ExactEnergyWindows", "Unbinned contribution counts and annual rates");
+    exact.SetDirectory(nullptr);
+    std::string id, category, window;
+    int cut = 0, generated = 0;
+    Long64_t count = 0, processed = 0;
+    double rate = 0., variance = 0., scale = 0., activity = 0., quantity = 0.;
+    std::string unit, path;
+    exact.Branch("Contribution", &id); exact.Branch("Category", &category);
+    exact.Branch("Window", &window); exact.Branch("Fiducial", &cut);
+    exact.Branch("Count", &count); exact.Branch("RatePerYear", &rate);
+    exact.Branch("VariancePerYear2", &variance);
+    std::string selection;
+    TTree selectionWindows("SelectionEnergyWindows", "All four nested selections, exact unbinned windows");
+    selectionWindows.SetDirectory(nullptr);
+    selectionWindows.Branch("Contribution", &id); selectionWindows.Branch("Category", &category);
+    selectionWindows.Branch("Selection", &selection); selectionWindows.Branch("Window", &window);
+    selectionWindows.Branch("Count", &count); selectionWindows.Branch("RatePerYear", &rate);
+    selectionWindows.Branch("VariancePerYear2", &variance);
+    TTree normalization("Normalization", "Measured denominators and contribution scales");
+    normalization.SetDirectory(nullptr);
+    normalization.Branch("Contribution", &id); normalization.Branch("Category", &category);
+    normalization.Branch("Activity", &activity); normalization.Branch("ActivityUnit", &unit);
+    normalization.Branch("Quantity", &quantity); normalization.Branch("GeneratedPrimaries", &generated);
+    normalization.Branch("Scale", &scale); normalization.Branch("ProcessedGroups", &processed);
+    normalization.Branch("InputPath", &path);
+    auto* contributionsDirectory = output.mkdir("contributions");
+    std::array<std::array<Long64_t, 6>, selectionCount> totalCounts{};
+    std::array<std::array<double, 6>, selectionCount> totalRates{}, totalVariances{};
+    for (const auto& result : results) {
+        id = result.id; category = result.category; activity = result.activity; unit = result.unit;
+        quantity = result.quantity; generated = result.generated; scale = result.scale;
+        processed = result.processed; path = result.path;
+        normalization.Fill();
+        summary << id << " [" << category << "]\n  file=" << path << "\n  activity=" << activity << ' ' << unit
+                << " quantity=" << quantity << " generated=" << generated << " scale=" << scale
+                << " processed_groups=" << processed << '\n';
+        auto* directory = contributionsDirectory->mkdir(id.c_str());
+        directory->cd();
+        for (cut = 0; cut < selectionCount; ++cut) {
+            // Raw histograms make exact equivalence inspectable without dividing
+            // normalized floating-point results back by a scale.
+            result.raw[cut]->Write((std::string("raw_") + selections[cut]).c_str());
+            for (int w = 0; w < 6; ++w) {
+                window = windows[w]; count = result.counts[cut][w];
+                rate = count * scale; variance = count * scale * scale;
+                if (cut < 2) exact.Fill(); // Preserve the historical two-selection contract.
+                selection = selections[cut];
+                selectionWindows.Fill();
+                totalCounts[cut][w] += count;
+                totalRates[cut][w] += rate;
+                totalVariances[cut][w] += variance;
+                summary << "  " << selections[cut] << ' ' << window << ": count=" << count
+                        << " rate/year=" << rate << '\n';
+            }
+        }
+    }
+    output.cd(); exact.Write(); selectionWindows.Write(); normalization.Write();
+    summary << "\nExact totals (sum individually normalized contributions):\n";
+    for (cut = 0; cut < selectionCount; ++cut)
+        for (int w = 0; w < 6; ++w)
+            summary << selections[cut] << ' ' << windows[w] << ": count=" << totalCounts[cut][w]
+                    << " rate/year=" << totalRates[cut][w] << " variance/year^2=" << totalVariances[cut][w] << '\n';
+
+    const std::array<const char*, 9> colors = {
+        "#0072B2", "#999999", "#56B4E9", "#E69F00", "#CC79A7", "#D55E00", "#009E73", "#332288", "#882255"};
+    std::array<std::unique_ptr<TH1D>,selectionCount> totalSpectra;
+    for (cut = 0; cut < selectionCount; ++cut) {
+        auto* directory = output.mkdir(selections[cut]);
+        auto* categoryDirectory = directory->mkdir("categories");
+        auto total = histogram("total");
+        double minimumPositive = std::numeric_limits<double>::infinity();
+        for (int c = 0; c < static_cast<int>(categories.size()); ++c) {
+            auto& h = *categoryHistograms[cut][c];
+            for (int bin = 0; bin <= bins + 1; ++bin) {
+                // Sum in counts/bin/year FIRST, then divide regular bins by the
+                // canonical width. Flow bins stay counts/year, as in common.
+                const double width = bin >= 1 && bin <= bins ? binWidth : 1.;
+                h.SetBinContent(bin, h.GetBinContent(bin) / width);
+                h.SetBinError(bin, std::sqrt(variances[cut][c][bin]) / width);
+                if (bin >= 1 && bin <= bins && h.GetBinContent(bin) > 0.)
+                    minimumPositive = std::min(minimumPositive, h.GetBinContent(bin));
+            }
+            h.ResetStats();
+            h.SetFillColor(TColor::GetColor(colors[c]));
+            h.SetLineColor(h.GetFillColor());
+            h.GetXaxis()->SetTitle("Deposited energy [keV]");
+            h.GetYaxis()->SetTitle("counts / keV / year");
+            categoryDirectory->cd(); h.Write();
+            total->Add(&h); // Total uses exactly the category spectra drawn below.
+        }
+        directory->cd(); total->Write();
+        const std::array<const char*, selectionCount> figures = {
+            "figure7.5", "figure7.6", "figure_multivolume_veto", "figure_multisite_veto"};
+        const char* figure = figures[cut];
+        const char* title = report.figureTitles[cut].c_str();
+        TCanvas canvas(figure, title, 1200, 750);
+        canvas.SetLeftMargin(.12); canvas.SetRightMargin(.04); canvas.SetBottomMargin(.12); canvas.SetTopMargin(.14);
+        if (cut >= 2) canvas.SetTopMargin(.19); // Space for the added topology caption.
+        THStack stack("categories", title);
+        TLegend legend(.72, .57, .95, .84);
+        legend.SetBorderSize(0); legend.SetFillStyle(0); legend.SetTextSize(.028);
+        addRankedCategories(stack, legend, categoryHistograms[cut], 0., maximumEnergy);
+        const bool nonempty = std::isfinite(minimumPositive);
+        canvas.SetLogy(nonempty);
+        stack.SetMinimum(nonempty ? minimumPositive * .25 : 0.);
+        stack.SetMaximum(nonempty ? total->GetMaximum() * 20. : 1.);
+        stack.Draw("HIST");
+        stack.GetXaxis()->SetTitle("Deposited energy [keV]");
+        stack.GetYaxis()->SetTitle("counts / keV / year");
+        stack.GetXaxis()->SetLimits(0., maximumEnergy);
+        legend.Draw();
+        TPaveText caption(.12, cut < 2 ? .875 : .835, .96, cut < 2 ? .925 : .875, "NDC");
+        caption.SetFillStyle(0); caption.SetBorderSize(0); caption.SetTextFont(42); caption.SetTextSize(.022);
+        caption.AddText(report.caption.c_str());
+        caption.Draw();
+        TPaveText topologyNote(.12, .885, .96, .925, "NDC");
+        if (cut >= 2) {
+            topologyNote.SetFillStyle(0); topologyNote.SetBorderSize(0);
+            topologyNote.SetTextFont(42); topologyNote.SetTextSize(.020);
+            topologyNote.AddText((cut == 3 ? topologyCaption.str() + " | idealized prompt coincidence"
+                                          : "Exactly one gas volume with positive deposited energy").c_str());
+            topologyNote.Draw();
+        }
+        for (const char* extension : {"png", "pdf"}) {
+            const auto file = staged / (std::string(figure) + "." + extension);
+            canvas.SaveAs(file.c_str());
+            require(fs::exists(file) && fs::file_size(file) > 0, "Figure export failed: " + file.string());
+        }
+        // BEGIN additional stack figures (presentation only)
+        const std::string shortName=cut==3 ? "final" : selections[cut];
+        exportRangeStack(staged / "figures/stacks" / (shortName+"_0_100keV"),
+                         categoryHistograms[cut],title,0.,100.);
+        exportRangeStack(staged / "figures/stacks" / (shortName+"_100_2000keV"),
+                         categoryHistograms[cut],title,100.,2000.);
+        // END additional stack figures
+        totalSpectra[cut]=std::move(total);
+    }
+    // BEGIN additional overlay figures (presentation only)
+    exportOverlay(staged / "figures/overlays/no_cut_vs_final",*totalSpectra[0],*totalSpectra[3],"No cut",report.title);
+    exportOverlay(staged / "figures/overlays/fiducial_vs_final",*totalSpectra[1],*totalSpectra[3],"20 mm fiducial",report.title);
+    // END additional overlay figures
+    writeCutflow(staged / "cutflow.md", results, parameters);
+    output.Close();
+    require(!output.TestBit(TFile::kWriteError), "ROOT output write failure");
+    summary << "\nOutputs: analysis.root, figure7.5.png, figure7.5.pdf, figure7.6.png, figure7.6.pdf, figure_multivolume_veto.png/pdf, figure_multisite_veto.png/pdf, figures/stacks/* (8 PNG/PDF pairs), figures/overlays/* (2 PNG/PDF pairs), summary.txt, cutflow.md\nCOMPLETE\n";
+    summary.close();
+    require(bool(summary), "Summary write failure");
+    require(!fs::exists(outputPath), "Output appeared during analysis; refusing overwrite");
+    fs::rename(staged, outputPath);
+    std::cout << "Complete: " << outputPath << std::endl;
+    return 0;
+}
+
+// External campaign, or a join of external campaigns made by external/merge/merge.py.
+// Each independent run (ROOT file) is one contribution, so groups and topology cuts never
+// mix events of two runs. One category from the primary particle. Every run uses the same
+// scale: incident_rate_s * 31536000 / generated primaries summed over all runs.
+int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, const JSONNode& campaign,
+                    const TopologyParameters& parameters, const std::string& topologyCaption) {
+    const bool joined = campaign.has_child("external_join_version");
+    require(!joined || (integer(campaign["external_join_version"]) == 1 && campaign["status"].val() == "complete"),
+            "Expected a completed external join");
+    std::vector<std::pair<fs::path, std::unique_ptr<JSONTree>>> runs; // Campaign directory, its campaign.json.
+    if (joined) {
+        for (const auto& member : campaign["members"].children()) {
+            const fs::path path = fs::canonical(member["path"].val());
+            runs.emplace_back(path, readJson(path / "campaign.json"));
+            require(jsonText(runs.back().second->rootnode()) == jsonText(member["campaign"]),
+                    "Join member changed since the join was made: " + path.string());
+        }
+        require(runs.size() >= 2, "A join needs at least two campaigns");
+    } else runs.emplace_back(campaignPath, readJson(campaignPath / "campaign.json"));
+
+    const auto& first = runs.front().second->rootnode();
+    const auto& firstConfig = first["identity"]["config"];
+    const std::string layout = firstConfig["layout"].val(), particle = firstConfig["particle"].val();
+    const std::string shield = firstConfig["shield"].val();
+    // Campaigns written before the model field existed were always built as v2.
+    const std::string model = firstConfig.has_child("model") ? firstConfig["model"].val() : "cygno-300elj-v2";
+    const double incident = number(first["incident_rate_s"]);
+    require(model == "cygno-copper-cathode-v4" || model == "cygno-acrylic-v3" || model == "cygno-300elj-v2",
+            "Unknown detector model");
+    require(particle == "gamma" || particle == "neutron", "Unknown external primary");
+    require(shield == "none" || shield == "copper20" || shield == "water-tank", "Unknown shield");
+    require(incident > 0., "Invalid incident rate");
+    const auto geometryDocument = readJson(runs.front().first / "geometry.json");
+    const auto& geometry = geometryDocument->rootnode();
+    std::array<double, 3> gasSize{};
+    require(geometry["gas_size_mm"].num_children() == 3, "Invalid gas dimensions");
+    for (int axis = 0; axis < 3; ++axis) {
+        gasSize[axis] = number(geometry["gas_size_mm"].child(axis));
+        require(gasSize[axis] > 40., "Gas dimensions must exceed the two 20 mm insets");
+    }
+    const auto& centers = geometry["gas_centers_mm"];
+    require(centers.is_map() && centers.num_children() > 0, "Missing gas centers");
+    std::vector<std::array<double, 3>> gasCenters(centers.num_children());
+    for (size_t volume = 0; volume < gasCenters.size(); ++volume) {
+        const auto& center = centers[std::to_string(volume)];
+        require(center.num_children() == 3, "Invalid gas center");
+        for (int axis = 0; axis < 3; ++axis) gasCenters[volume][axis] = number(center.child(axis));
+    }
+
+    categories = {"External " + particle};
+    std::vector<Contribution> results;
+    Long64_t generated = 0;
+    for (size_t i = 0; i < runs.size(); ++i) {
+        const auto& directory = runs[i].first;
+        const auto& c = runs[i].second->rootnode();
+        const auto& identity = c["identity"];
+        const auto& config = identity["config"];
+        const auto& environment = identity["environment"];
+        require(integer(c["external_campaign_version"]) == 1 && c["status"].val() == "complete",
+                "Expected a completed external campaign: " + directory.string());
+        require(jsonText(readJson(directory / "config.json")->rootnode()) == jsonText(config), "Config snapshot mismatch");
+        require(config["layout"].val() == layout && config["particle"].val() == particle && config["shield"].val() == shield &&
+                (config.has_child("model") ? config["model"].val() : "cygno-300elj-v2") == model &&
+                number(c["incident_rate_s"]) == incident, "Join members disagree on layout/model/particle/shield/flux");
+        const std::string outputFormat = config["output_mode"].val();
+        require(outputFormat == "compact" || outputFormat == "both",
+                "Native analysis reads compact groups: output_mode must be compact or both");
+        const auto runGeometry = readJson(directory / "geometry.json");
+        const auto& g = runGeometry->rootnode();
+        require(g["geometry_hash"].val() == environment["geometry_hash"].val() && g["source_hash"].val() == environment["source_hash"].val() &&
+                g["layout"].val() == layout && g["model"].val() == model && jsonText(g["gas_size_mm"]) == jsonText(geometry["gas_size_mm"]) &&
+                jsonText(g["gas_centers_mm"]) == jsonText(centers), "Geometry snapshot mismatch");
+        const auto attempt = inside(directory, c["attempt"].val());
+        require(jsonText(readJson(attempt / "manifest.json")->rootnode()) == jsonText(c), "Attempt/campaign manifest mismatch");
+        const auto dataPath = inside(attempt, c["data_path"].val());
+        // The incident rate is the flux on the source sphere; recompute it from the recorded radius.
+        const double radius = number(identity["source_radius_mm"]) / 10.;
+        const auto convention = config["flux_convention"].val();
+        require(convention == "scalar" || convention == "inward_current", "Ambiguous flux convention");
+        const double expected = number(config["flux_cm2_s"]) * (4 * std::acos(-1.) * (radius * radius)) / (convention == "scalar" ? 4. : 1.);
+        require(std::abs(incident - expected) < 1e-12 * expected, "Flux normalization mismatch");
+
+        Contribution result;
+        result.id = config["id"].val() + (joined ? "_m" + std::to_string(i + 1) : "");
+        result.component = "hall " + particle + ", shield " + shield;
+        result.category = categories.front();
+        result.unit = "incident primaries/s";
+        result.activity = incident;
+        result.quantity = 1.;
+        result.path = joined ? dataPath.string() : dataPath.lexically_relative(campaignPath).string();
+        std::cout << "[" << i + 1 << "/" << runs.size() << "] " << result.id << ": " << result.path << std::endl;
+        {
+            TFile input(dataPath.c_str(), "READ");
+            require(!input.IsZombie() && !input.TestBit(TFile::kRecovered), "Cannot open intact ROOT file: " + result.path);
+            auto& format = tree(input, "OutputMetadata", true);
+            require(stringField(format, "CompactProcessingVersion") != "external-track-volumes-v1",
+                    "this external campaign uses the retired per-track grouping (external-track-volumes-v1); "
+                    "run a fresh external campaign with the current build");
+            auto& simulation = tree(input, "SimulationMetadata", true);
+            double sourceRadius = 0.;
+            branch(simulation, "SourceRadius_mm", "Double_t", &sourceRadius);
+            require(stringField(simulation, "Mode") == "external" && stringField(simulation, "Shielding") == shield &&
+                    stringField(simulation, "PhysicsList") == "QGSP_BIC_HP_EMZ" &&
+                    stringField(simulation, "SourceHash") == environment["source_hash"].val() &&
+                    stringField(simulation, "ExternalGeometryHash") == identity["external_geometry_hash"].val() &&
+                    sourceRadius == number(identity["source_radius_mm"]) && sourceRadius > 0.,
+                    "External transport metadata mismatch: " + result.id);
+        }
+        processFile(dataPath, {layout, environment["geometry_hash"].val(), model, "environmental-surface-v1", outputFormat},
+                    result, gasCenters, gasSize, parameters, [&](const std::array<int, 5>& actual) {
+            for (size_t k = 0; k < actual.size(); ++k)
+                require(actual[k] == integer(c["accounting"][accountingNames[k]]), "ROOT/manifest accounting mismatch");
+            require(actual[1] == integer(config["primaries"]), "Invalid/incomplete generated-primary accounting");
+        });
+        generated += result.generated;
+        std::cout << "  groups=" << result.processed << ", ER=" << result.counts[0][0]
+                  << ", fiducial=" << result.counts[1][0] << ", generated=" << result.generated << std::endl;
+        results.push_back(std::move(result));
+    }
+    require(!joined || number(campaign["generated_primaries"]) == static_cast<double>(generated),
+            "Join primary total disagrees with its members");
+    // Pooled primaries; identical to external/analysis/analyze.py.
+    const double scale = incident * 31536000 / static_cast<double>(generated);
+    require(std::isfinite(scale), "Nonfinite normalization scale");
+    for (auto& result : results) result.scale = scale;
+
+    const std::string title = "External " + particle + ", shield " + shield;
+    const std::string coverage = std::to_string(runs.size()) + "/" + std::to_string(runs.size());
+    std::ostringstream scaleText;
+    scaleText << std::setprecision(17) << "Scale = incident_rate_s * 31536000 / generated primaries summed over runs = "
+              << incident << " * 31536000 / " << generated << " = " << scale << " per group per year";
+    std::vector<std::string> provenance = {"campaign.json"};
+    if (!joined) provenance.insert(provenance.end(), {"config.json", "geometry.json", "quantities.tsv"});
+    return writeReport({campaignPath, outputPath, layout, campaign["fingerprint"].val(), coverage, title,
+                        layout + " | external " + particle + " | shield " + shield + " | " + std::to_string(runs.size()) +
+                            " run(s), " + std::to_string(generated) + " primaries | physics unvalidated",
+                        scaleText.str(),
+                        {title + ": no fiducial cut", title + ": 20 mm fiducial cut",
+                         title + ": 20 mm fiducial + single-volume", title + ": 20 mm fiducial + single-volume + prompt multi-site veto"},
+                        "", model, provenance},
+                       results, parameters, topologyCaption);
+}
+
 int main(int argc, char** argv) try {
     require(argc == 3 || argc == 5,
             "Usage: AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] (default 1 ns)");
@@ -432,6 +961,9 @@ int main(int argc, char** argv) try {
     require(!fs::exists(outputPath) && !within(outputPath, campaignPath),
             "Output must be a NEW directory outside the simulation campaign");
     const auto campaignDocument = readJson(campaignPath / "campaign.json");
+    if (campaignDocument->rootnode().has_child("external_campaign_version") ||
+        campaignDocument->rootnode().has_child("external_join_version"))
+        return analyzeExternal(campaignPath, outputPath, campaignDocument->rootnode(), parameters, topologyCaption.str());
     const auto configDocument = readJson(campaignPath / "config.json");
     const auto matrixDocument = readJson(campaignPath / "matrix.json");
     const auto geometryDocument = readJson(campaignPath / "geometry.json");
@@ -693,137 +1225,13 @@ int main(int argc, char** argv) try {
         result.path = dataPath.lexically_relative(campaignPath).string();
         std::cout << "[" << results.size() + 1 << "/" << contributionCount << "] " << result.id << ": " << result.path << std::endl;
 
-        // TFile opens a ROOT container. A TTree is its column-oriented table.
-        TFile input(dataPath.c_str(), "READ");
-        require(!input.IsZombie() && !input.TestBit(TFile::kRecovered), "Cannot open intact ROOT file: " + result.path);
-        auto& metadata = tree(input, "RunMetadata", true);
-        require(stringField(metadata, "Layout") == layout && stringField(metadata, "GeometryHash") == geometryHash &&
-                stringField(metadata, "DetectorModel") == model && stringField(metadata, "SourcePolicy") == policy,
-                "ROOT/campaign scientific identity mismatch: " + result.id);
-        auto& outputMetadata = tree(input, "OutputMetadata", true);
-        require(stringField(outputMetadata, "OutputFormat") == "compact" &&
-                stringField(outputMetadata, "CompactProcessingVersion") == "event-boundaries-and-eof-v2" &&
-                stringField(outputMetadata, "TimingDefinition") ==
-                    "pre-step global time / ns; Geant4 event-relative, not inter-event time",
-                "Unsupported ROOT compact format");
-        int schema = 0;
-        branch(outputMetadata, "OutputSchemaVersion", "Int_t", &schema);
-        require(outputMetadata.GetEntry(0) > 0 && schema == 1, "Unsupported ROOT schema");
-        auto& accounting = tree(input, "RunAccounting", true);
-        const std::array<const char*, 5> accountingNames = {
-            "RunID", "RequestedEvents", "GeneratedPrimaries", "ProcessedEvents", "AbortedEvents"};
-        std::array<int, 5> actual{};
-        for (size_t i = 0; i < actual.size(); ++i) branch(accounting, accountingNames[i], "Int_t", &actual[i]);
-        require(accounting.GetEntry(0) > 0, "Cannot read primary accounting");
-        for (size_t i = 0; i < actual.size(); ++i)
-            require(actual[i] == integer(job["accounting"][accountingNames[i]]), "ROOT/manifest accounting mismatch");
-        result.generated = actual[2];
-        require(actual[0] == 0 && actual[1] > 0 && actual[1] == actual[2] && actual[2] == actual[3] && actual[4] == 0 &&
-                actual[1] == integer(job["requested_primaries"]) && actual[1] == integer(config["primaries_per_job"]) &&
-                actual[2] == integer(job["generated_primaries"]), "Invalid/incomplete generated-primary accounting");
-
-        auto& groups = tree(input, "Groups");
-        auto& volumes = tree(input, "GroupVolumes");
-        int event = 0, groupIndex = 0, volumeCount = 0;
-        branch(groups, "EventNumber", "Int_t", &event);
-        branch(groups, "GroupIndex", "Int_t", &groupIndex);
-        branch(groups, "VolumeCount", "Int_t", &volumeCount);
-        auto* particle = branch(groups, "ParticleName", "Char_t");
-        int volumeEvent = 0, volumeGroup = 0, order = 0, volumeNumber = 0;
-        double depositedMeV = 0., x = 0., y = 0., z = 0., firstTimeNs = 0.;
-        branch(volumes, "EventNumber", "Int_t", &volumeEvent);
-        branch(volumes, "GroupIndex", "Int_t", &volumeGroup);
-        branch(volumes, "VolumeOrder", "Int_t", &order);
-        branch(volumes, "VolumeNumber", "Int_t", &volumeNumber);
-        branch(volumes, "EnergyDeposit", "Double_t", &depositedMeV);
-        branch(volumes, "x_first", "Double_t", &x);
-        branch(volumes, "y_first", "Double_t", &y);
-        branch(volumes, "z_first", "Double_t", &z);
-        branch(volumes, "FirstHitTime_ns", "Double_t", &firstTimeNs);
-        for (auto* table : {&groups, &volumes}) {
-            table->SetCacheSize(16 * 1024 * 1024); // Bounded read-ahead for selected branches.
-            for (int i = 0; i < table->GetListOfBranches()->GetEntries(); ++i) {
-                const auto* b = table->GetListOfBranches()->At(i);
-                if (table->GetBranchStatus(b->GetName())) table->AddBranchToCache(b->GetName(), true);
-            }
-            table->StopCacheLearningPhase();
-        }
-        for (int cut = 0; cut < selectionCount; ++cut) result.raw[cut] = histogram(result.id + "_" + selections[cut]);
-        const Long64_t volumeEntries = volumes.GetEntries();
-        Long64_t nextVolume = 0;
-        int previousEvent = -1, previousGroup = -1;
-        std::vector<ERGroup> eventGroups; // At most ONE event, never a run-sized map.
-        // A fixed, tiny stamp array checks duplicate gas copies without allocating
-        // a container for every group. Tracks/TrackGroups are never opened.
-        std::vector<Long64_t> seenGas(gasCenters.size(), -1);
-        for (Long64_t entry = 0; entry < groups.GetEntries(); ++entry) {
-            // GetEntry reads this row's activated branches into the bound variables.
-            require(groups.GetEntry(entry) > 0, "Cannot read Groups entry");
-            ++result.processed; // Includes alpha-labeled historical groups.
-            require(event >= 0 && event < result.generated && event >= previousEvent &&
-                    groupIndex == (event == previousEvent ? previousGroup + 1 : 0), "Invalid group identity/order");
-            if (event != previousEvent) {
-                fillEvent(eventGroups, result, parameters);
-                eventGroups.clear(); // Timing has no meaning between independent primaries.
-            }
-            previousEvent = event;
-            previousGroup = groupIndex;
-            require(volumeCount > 0 && volumeCount <= static_cast<int>(gasCenters.size()) &&
-                    volumeCount <= volumeEntries - nextVolume, "Invalid VolumeCount/volume consumption");
-            const char* name = static_cast<TLeafC*>(particle)->GetValueString();
-            const bool accepted = std::strcmp(name, "e-") == 0 || std::strcmp(name, "e+") == 0;
-            if (!accepted) {
-                // Stored groups already implement the historical state machine.
-                // Skip their consecutive volume rows; there is nothing to regroup.
-                nextVolume += volumeCount;
-                continue;
-            }
-
-            // ------------------------------------------------------------
-            // 4. Reconstruct each stored group energy
-            // ------------------------------------------------------------
-            ERGroup reconstructed;
-            double& energy = reconstructed.energyKeV;
-            bool& fiducial = reconstructed.fiducial;
-            for (int v = 0; v < volumeCount; ++v) {
-                require(volumes.GetEntry(nextVolume++) > 0, "Cannot read GroupVolumes entry");
-                require(volumeEvent == event && volumeGroup == groupIndex && order == v,
-                        "GroupVolumes key/order mismatch");
-                require(volumeNumber >= 0 && volumeNumber < static_cast<int>(gasCenters.size()), "Invalid gas copy ID");
-                require(seenGas[volumeNumber] != entry, "Repeated gas copy within group");
-                seenGas[volumeNumber] = entry;
-                require(std::isfinite(depositedMeV) && std::isfinite(x) && std::isfinite(y) && std::isfinite(z) &&
-                        std::isfinite(firstTimeNs),
-                        "Nonfinite group volume");
-                // Multiply EACH MeV deposit before addition, in stored VolumeOrder.
-                // No sum-in-MeV-then-convert, reassociation, or fused multiply-add.
-                energy += depositedMeV * 1000.;
-                // A zero-energy touch is not a detectable second volume. Use the
-                // stored first position/time, even if the first step deposited zero.
-                if (depositedMeV > 0.) reconstructed.activeSites.push_back({x, y, z, firstTimeNs});
-
-                // ------------------------------------------------------------
-                // 5. Apply the 20 mm fiducial cut
-                // ------------------------------------------------------------
-                if (v == 0) {
-                    const auto& center = gasCenters[volumeNumber];
-                    fiducial = std::abs(x - center[0]) <= gasSize[0] / 2. - 20. &&
-                               std::abs(y - center[1]) <= gasSize[1] / 2. - 20. &&
-                               std::abs(z - center[2]) <= gasSize[2] / 2. - 20.;
-                }
-            }
-            require(std::isfinite(energy), "Nonfinite summed group energy");
-            eventGroups.push_back(std::move(reconstructed));
-        }
-        // 5b. Apply nested detector-topology cuts after collecting all ER groups.
-        // Reconstruction might merge a cross-module track; vetoing that topology
-        // is a complementary background-rejection study, with signal cost to test.
-        fillEvent(eventGroups, result, parameters); // Flush the final event, including EOF.
-        require(nextVolume == volumeEntries, "Unconsumed/orphan GroupVolumes rows");
-        for (int cut = 0; cut < selectionCount; ++cut) {
-            result.raw[cut]->ResetStats();
-            result.raw[cut]->SetEntries(result.counts[cut][0]);
-        }
+        processFile(dataPath, {layout, geometryHash, model, policy, "compact"}, result, gasCenters, gasSize, parameters,
+                    [&](const std::array<int, 5>& actual) {
+            for (size_t i = 0; i < actual.size(); ++i)
+                require(actual[i] == integer(job["accounting"][accountingNames[i]]), "ROOT/manifest accounting mismatch");
+            require(actual[1] == integer(job["requested_primaries"]) && actual[1] == integer(config["primaries_per_job"]) &&
+                    actual[2] == integer(job["generated_primaries"]), "Invalid/incomplete generated-primary accounting");
+        });
 
         // ------------------------------------------------------------
         // 6. Normalize each contribution
@@ -838,229 +1246,15 @@ int main(int argc, char** argv) try {
     }
     require(categoryNames.size() == categories.size(), "Missing reporting category");
 
-    // ------------------------------------------------------------
-    // 7. Sum categories and produce the final spectra
-    // ------------------------------------------------------------
-    std::array<std::vector<std::unique_ptr<TH1D>>, selectionCount> categoryHistograms;
-    for (auto& histograms : categoryHistograms) histograms.resize(categories.size());
-    std::array<std::vector<std::array<double, bins + 2>>, selectionCount> variances;
-    for (auto& values : variances) values.resize(categories.size());
-    for (int cut = 0; cut < selectionCount; ++cut)
-        for (int c = 0; c < static_cast<int>(categories.size()); ++c) categoryHistograms[cut][c] = histogram(categories[c]);
-    for (const auto& result : results) {
-        const int category = std::find(categories.begin(), categories.end(), result.category) - categories.begin();
-        for (int cut = 0; cut < selectionCount; ++cut)
-            for (int bin = 0; bin <= bins + 1; ++bin) {
-                const double count = result.raw[cut]->GetBinContent(bin);
-                // Each contribution has its OWN activity/quantity/denominator.
-                // Normalize before addition; a category cannot use one common scale.
-                categoryHistograms[cut][category]->AddBinContent(bin, count * result.scale);
-                variances[cut][category][bin] += count * result.scale * result.scale;
-            }
-    }
-
-    // Only publish a directory after every input and every output has succeeded.
-    // A failure during output leaves an explicitly named .partial directory.
-    const fs::path staged = outputPath.string() + ".partial";
-    fs::create_directories(outputPath.parent_path());
-    require(fs::create_directory(staged), "Staging directory already exists: " + staged.string());
-    TFile output((staged / "analysis.root").c_str(), "CREATE");
-    require(!output.IsZombie(), "Cannot create analysis.root");
-    std::ofstream summary(staged / "summary.txt");
-    require(bool(summary), "Cannot create summary.txt");
-    summary << std::setprecision(17) << "Campaign: " << campaignPath << "\nLayout: " << layout
-            << "\nFingerprint: " << campaign["fingerprint"].val() << "\nCoverage: " << coverage << "\n"
-            << "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries\n"
-            << "Windows: all; E>10; 10<E<=400; E<0; 0<=E<2000; E>=2000 (keV)\n"
-            << "Errors: Poisson historical-group counts; no assay/geometry uncertainty.\n"
-            << "Trusted completed campaign: no artifact hashing or track relationship validation.\n\n";
-    summary << "Topology: " << topologyCaption.str()
-            << "; idealized prompt spatial multi-site / Compton-like topology, ER partners only.\n"
-            << "Active volume: total deposit > 0; exactly one required.\n"
-            << "Compact blind spot: distinct sites in the same historical group AND gas volume.\n\n";
-    auto* provenance = output.mkdir("provenance");
-    provenance->cd();
-    TNamed("CampaignPath", campaignPath.c_str()).Write();
-    TNamed("Layout", layout.c_str()).Write();
-    TNamed("CampaignFingerprint", campaign["fingerprint"].val().c_str()).Write();
-    TNamed("NormalizationScenario", scenarioId.c_str()).Write();
-    TNamed("DetectorModel", model.c_str()).Write();
-    const std::string normalizationScenario = "{\"schema_version\":1,\"scenario_id\":\"" + scenarioId +
-        "\",\"detector_model\":\"" + model + "\",\"simulation_matrix_id\":\"" + scenarioId +
-        "\",\"interpretation\":\"simulation-matrix-activities-on-matching-transport\"}\n";
-    TObjString(normalizationScenario.c_str()).Write("normalization-scenario.json");
-    std::ofstream scenarioFile(staged / "normalization-scenario.json");
-    scenarioFile << normalizationScenario;
-    scenarioFile.close();
-    require(bool(scenarioFile), "Normalization scenario write failure");
-    summary << "Normalization scenario: " << scenarioId << "\nDetector model: " << model << "\n\n";
-    TNamed("ROOTVersion", gROOT->GetVersion()).Write();
-    TParameter<double>("CoincidenceWindow_ns", parameters.coincidenceNs).Write();
-    TParameter<double>("MultisiteDistance_mm", parameters.distanceMm).Write();
-    TNamed("TopologyConvention", (topologyCaption.str() +
-        "; same-event other ER groups only; active volume deposit > 0; first stored position/time; "
-        "idealized feasibility cut, no truth-process veto; same-group/same-volume blind spot").c_str()).Write();
-    TNamed("HistogramConvention", "900 bins [0,2000); category regular bins counts/keV/year; flows counts/year").Write();
-    for (const char* name : {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"})
-        TObjString(readText(campaignPath / name).c_str()).Write(name);
-    output.cd();
-
-    // Small TTrees preserve exact integer counts independently of binning and
-    // weighted rates. The strings below are output object branches owned by us.
-    TTree exact("ExactEnergyWindows", "Unbinned contribution counts and annual rates");
-    exact.SetDirectory(nullptr);
-    std::string id, category, window;
-    int cut = 0, generated = 0;
-    Long64_t count = 0, processed = 0;
-    double rate = 0., variance = 0., scale = 0., activity = 0., quantity = 0.;
-    std::string unit, path;
-    exact.Branch("Contribution", &id); exact.Branch("Category", &category);
-    exact.Branch("Window", &window); exact.Branch("Fiducial", &cut);
-    exact.Branch("Count", &count); exact.Branch("RatePerYear", &rate);
-    exact.Branch("VariancePerYear2", &variance);
-    std::string selection;
-    TTree selectionWindows("SelectionEnergyWindows", "All four nested selections, exact unbinned windows");
-    selectionWindows.SetDirectory(nullptr);
-    selectionWindows.Branch("Contribution", &id); selectionWindows.Branch("Category", &category);
-    selectionWindows.Branch("Selection", &selection); selectionWindows.Branch("Window", &window);
-    selectionWindows.Branch("Count", &count); selectionWindows.Branch("RatePerYear", &rate);
-    selectionWindows.Branch("VariancePerYear2", &variance);
-    TTree normalization("Normalization", "Measured denominators and contribution scales");
-    normalization.SetDirectory(nullptr);
-    normalization.Branch("Contribution", &id); normalization.Branch("Category", &category);
-    normalization.Branch("Activity", &activity); normalization.Branch("ActivityUnit", &unit);
-    normalization.Branch("Quantity", &quantity); normalization.Branch("GeneratedPrimaries", &generated);
-    normalization.Branch("Scale", &scale); normalization.Branch("ProcessedGroups", &processed);
-    normalization.Branch("InputPath", &path);
-    auto* contributionsDirectory = output.mkdir("contributions");
-    std::array<std::array<Long64_t, 6>, selectionCount> totalCounts{};
-    std::array<std::array<double, 6>, selectionCount> totalRates{}, totalVariances{};
-    for (const auto& result : results) {
-        id = result.id; category = result.category; activity = result.activity; unit = result.unit;
-        quantity = result.quantity; generated = result.generated; scale = result.scale;
-        processed = result.processed; path = result.path;
-        normalization.Fill();
-        summary << id << " [" << category << "]\n  file=" << path << "\n  activity=" << activity << ' ' << unit
-                << " quantity=" << quantity << " generated=" << generated << " scale=" << scale
-                << " processed_groups=" << processed << '\n';
-        auto* directory = contributionsDirectory->mkdir(id.c_str());
-        directory->cd();
-        for (cut = 0; cut < selectionCount; ++cut) {
-            // Raw histograms make exact equivalence inspectable without dividing
-            // normalized floating-point results back by a scale.
-            result.raw[cut]->Write((std::string("raw_") + selections[cut]).c_str());
-            for (int w = 0; w < 6; ++w) {
-                window = windows[w]; count = result.counts[cut][w];
-                rate = count * scale; variance = count * scale * scale;
-                if (cut < 2) exact.Fill(); // Preserve the historical two-selection contract.
-                selection = selections[cut];
-                selectionWindows.Fill();
-                totalCounts[cut][w] += count;
-                totalRates[cut][w] += rate;
-                totalVariances[cut][w] += variance;
-                summary << "  " << selections[cut] << ' ' << window << ": count=" << count
-                        << " rate/year=" << rate << '\n';
-            }
-        }
-    }
-    output.cd(); exact.Write(); selectionWindows.Write(); normalization.Write();
-    summary << "\nExact totals (sum individually normalized contributions):\n";
-    for (cut = 0; cut < selectionCount; ++cut)
-        for (int w = 0; w < 6; ++w)
-            summary << selections[cut] << ' ' << windows[w] << ": count=" << totalCounts[cut][w]
-                    << " rate/year=" << totalRates[cut][w] << " variance/year^2=" << totalVariances[cut][w] << '\n';
-
-    const std::array<const char*, 9> colors = {
-        "#0072B2", "#999999", "#56B4E9", "#E69F00", "#CC79A7", "#D55E00", "#009E73", "#332288", "#882255"};
-    std::array<std::unique_ptr<TH1D>,selectionCount> totalSpectra;
-    for (cut = 0; cut < selectionCount; ++cut) {
-        auto* directory = output.mkdir(selections[cut]);
-        auto* categoryDirectory = directory->mkdir("categories");
-        auto total = histogram("total");
-        double minimumPositive = std::numeric_limits<double>::infinity();
-        for (int c = 0; c < static_cast<int>(categories.size()); ++c) {
-            auto& h = *categoryHistograms[cut][c];
-            for (int bin = 0; bin <= bins + 1; ++bin) {
-                // Sum in counts/bin/year FIRST, then divide regular bins by the
-                // canonical width. Flow bins stay counts/year, as in common.
-                const double width = bin >= 1 && bin <= bins ? binWidth : 1.;
-                h.SetBinContent(bin, h.GetBinContent(bin) / width);
-                h.SetBinError(bin, std::sqrt(variances[cut][c][bin]) / width);
-                if (bin >= 1 && bin <= bins && h.GetBinContent(bin) > 0.)
-                    minimumPositive = std::min(minimumPositive, h.GetBinContent(bin));
-            }
-            h.ResetStats();
-            h.SetFillColor(TColor::GetColor(colors[c]));
-            h.SetLineColor(h.GetFillColor());
-            h.GetXaxis()->SetTitle("Deposited energy [keV]");
-            h.GetYaxis()->SetTitle("counts / keV / year");
-            categoryDirectory->cd(); h.Write();
-            total->Add(&h); // Total uses exactly the category spectra drawn below.
-        }
-        directory->cd(); total->Write();
-        const std::array<const char*, selectionCount> figures = {
-            "figure7.5", "figure7.6", "figure_multivolume_veto", "figure_multisite_veto"};
-        const std::array<const char*, selectionCount> titles = {
-            "Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
-            "20 mm fiducial + single-volume", "20 mm fiducial + single-volume + prompt multi-site veto"};
-        const char* figure = figures[cut];
-        const char* title = titles[cut];
-        TCanvas canvas(figure, title, 1200, 750);
-        canvas.SetLeftMargin(.12); canvas.SetRightMargin(.04); canvas.SetBottomMargin(.12); canvas.SetTopMargin(.14);
-        if (cut >= 2) canvas.SetTopMargin(.19); // Space for the added topology caption.
-        THStack stack("categories", title);
-        TLegend legend(.72, .57, .95, .84);
-        legend.SetBorderSize(0); legend.SetFillStyle(0); legend.SetTextSize(.028);
-        addRankedCategories(stack, legend, categoryHistograms[cut], 0., maximumEnergy);
-        const bool nonempty = std::isfinite(minimumPositive);
-        canvas.SetLogy(nonempty);
-        stack.SetMinimum(nonempty ? minimumPositive * .25 : 0.);
-        stack.SetMaximum(nonempty ? total->GetMaximum() * 20. : 1.);
-        stack.Draw("HIST");
-        stack.GetXaxis()->SetTitle("Deposited energy [keV]");
-        stack.GetYaxis()->SetTitle("counts / keV / year");
-        stack.GetXaxis()->SetLimits(0., maximumEnergy);
-        legend.Draw();
-        TPaveText caption(.12, cut < 2 ? .875 : .835, .96, cut < 2 ? .925 : .875, "NDC");
-        caption.SetFillStyle(0); caption.SetBorderSize(0); caption.SetTextFont(42); caption.SetTextSize(.022);
-        caption.AddText((layout + " | " + config["mode"].val() + " | " + coverage +
-            " contributions | physics unvalidated" + (acrylic ? " | " + scenarioId : "")).c_str());
-        caption.Draw();
-        TPaveText topologyNote(.12, .885, .96, .925, "NDC");
-        if (cut >= 2) {
-            topologyNote.SetFillStyle(0); topologyNote.SetBorderSize(0);
-            topologyNote.SetTextFont(42); topologyNote.SetTextSize(.020);
-            topologyNote.AddText((cut == 3 ? topologyCaption.str() + " | idealized prompt coincidence"
-                                          : "Exactly one gas volume with positive deposited energy").c_str());
-            topologyNote.Draw();
-        }
-        for (const char* extension : {"png", "pdf"}) {
-            const auto file = staged / (std::string(figure) + "." + extension);
-            canvas.SaveAs(file.c_str());
-            require(fs::exists(file) && fs::file_size(file) > 0, "Figure export failed: " + file.string());
-        }
-        // BEGIN additional stack figures (presentation only)
-        const std::string shortName=cut==3 ? "final" : selections[cut];
-        exportRangeStack(staged / "figures/stacks" / (shortName+"_0_100keV"),
-                         categoryHistograms[cut],title,0.,100.);
-        exportRangeStack(staged / "figures/stacks" / (shortName+"_100_2000keV"),
-                         categoryHistograms[cut],title,100.,2000.);
-        // END additional stack figures
-        totalSpectra[cut]=std::move(total);
-    }
-    // BEGIN additional overlay figures (presentation only)
-    exportOverlay(staged / "figures/overlays/no_cut_vs_final",*totalSpectra[0],*totalSpectra[3],"No cut");
-    exportOverlay(staged / "figures/overlays/fiducial_vs_final",*totalSpectra[1],*totalSpectra[3],"20 mm fiducial");
-    // END additional overlay figures
-    writeCutflow(staged / "cutflow.md", results, parameters);
-    output.Close();
-    require(!output.TestBit(TFile::kWriteError), "ROOT output write failure");
-    summary << "\nOutputs: analysis.root, figure7.5.png, figure7.5.pdf, figure7.6.png, figure7.6.pdf, figure_multivolume_veto.png/pdf, figure_multisite_veto.png/pdf, figures/stacks/* (8 PNG/PDF pairs), figures/overlays/* (2 PNG/PDF pairs), summary.txt, cutflow.md\nCOMPLETE\n";
-    summary.close();
-    require(bool(summary), "Summary write failure");
-    require(!fs::exists(outputPath), "Output appeared during analysis; refusing overwrite");
-    fs::rename(staged, outputPath);
-    std::cout << "Complete: " << outputPath << std::endl;
+    return writeReport({campaignPath, outputPath, layout, campaign["fingerprint"].val(), coverage,
+                        "Internal radioactivity",
+                        layout + " | " + config["mode"].val() + " | " + coverage + " contributions | physics unvalidated" +
+                            (acrylic ? " | " + scenarioId : ""),
+                        "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
+                        {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
+                         "20 mm fiducial + single-volume", "20 mm fiducial + single-volume + prompt multi-site veto"},
+                        scenarioId, model, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
+                       results, parameters, topologyCaption.str());
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "AnalyzeCompactCampaign: " << error.what() << '\n';

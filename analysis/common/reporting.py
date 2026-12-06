@@ -13,8 +13,17 @@ REFERENCE_73 = dict(zip(CATEGORIES, ((35,16), (1187,465), (4278,1687),
 
 
 def reporting_categories(summary):
+    if summary['mode'] == 'external':
+        return (summary['external']['category'],)
     return CATEGORIES + (('Gas C14', 'Gas Rn222') if
         summary.get('campaign_identity', {}).get('config', {}).get('gas_bkg') == 'yes' else ())
+
+
+def source_title(summary):
+    if summary['mode'] == 'external':
+        e = summary['external']
+        return f"External {e['particle']}, shield {e['shield']}"
+    return 'Internal radioactivity'
 
 
 def write_table(path, rows):
@@ -25,8 +34,15 @@ def write_table(path, rows):
 
 def write_tables(directory, spectra, summary):
     directory = Path(directory)
-    status = f"{summary['mode'].upper()} | {summary['coverage']} contributions | " + (
-        'software-complete; physics unvalidated' if summary['complete_matrix'] else 'INCOMPLETE; partial sums only')
+    # Published values are internal-radioactivity results; never compare an external spectrum with them.
+    internal = summary['mode'] != 'external'
+    if internal:
+        status = f"{summary['mode'].upper()} | {summary['coverage']} contributions | " + (
+            'software-complete; physics unvalidated' if summary['complete_matrix'] else 'INCOMPLETE; partial sums only')
+    else:
+        e = summary['external']
+        status = (f"EXTERNAL {e['particle']} | shield {e['shield']} | {e['runs']} run(s), "
+                  f"{e['generated_primaries']} primaries | physics unvalidated")
     if 'normalization_scenario' in summary:
         status += ' | '+summary['normalization_scenario']['scenario_id']
     totals = {(x['window'], x['fiducial']): x for x in spectra['totals']}
@@ -40,6 +56,8 @@ def write_tables(directory, spectra, summary):
                 mc_standard_error=math.sqrt(value['variance_per_year2']) if value else None,
                 published_reference_counts_per_year=reference[cut], coverage=summary['coverage'],
                 complete_matrix=summary['complete_matrix']))
+            if not internal:
+                del table72[-1]['published_reference_counts_per_year']
     for category in reporting_categories(summary):
         for cut in (0, 1):
             value = categories.get((category, 'all', cut))
@@ -48,23 +66,30 @@ def write_tables(directory, spectra, summary):
                 mc_standard_error=math.sqrt(value['variance_per_year2']) if value else None,
                 published_reference_counts_per_year=REFERENCE_73.get(category, (None, None))[cut],
                 coverage=summary['coverage'], complete_matrix=summary['complete_matrix']))
+            if not internal:
+                del table73[-1]['published_reference_counts_per_year']
     write_table(directory/'table7.2.csv', table72)
     write_table(directory/'table7.3.csv', table73)
     notes = ['Reference values are comparisons, never normalization inputs.',
-             'Published Table 7.2 no-cut (10,400] exceeds >10; retained as printed.',
-             'Errors are Poisson group-count errors, not independent-primary, assay or model errors.',
+             'Published Table 7.2 no-cut (10,400] exceeds >10; retained as printed.'] if internal else [
+             'No published reference exists for this external scenario.',
+             'Rates count e-/e+ groups (internal convention), not primaries.']
+    notes += ['Errors are Poisson group-count errors, not independent-primary, assay or model errors.',
              'Full range includes histogram underflow/overflow; plots display 0–2000 keV only.',
              'Missing/failed contributions are excluded from partial sums, not assigned zero rates.']
     (directory/'tables.json').write_text(json.dumps(dict(status=status, table7_2=table72, table7_3=table73,
                                                        notes=notes), indent=2)+'\n')
-    lines = [status, '', 'Table 7.2 style: calculated counts/year (published reference)']
+    published = ' (published reference)' if internal else ''
+    def shown(row):
+        value = row['calculated_counts_per_year']
+        return f"{value if value is not None else 'missing'}" + (
+            f" ({row['published_reference_counts_per_year']})" if internal else '')
+    lines = [status, '', 'Table 7.2 style: calculated counts/year'+published]
     for row in table72:
-        value = row['calculated_counts_per_year']
-        lines.append(f"{row['window']:14s} cut={row['fiducial_mm']:2d} mm: {value if value is not None else 'missing'} ({row['published_reference_counts_per_year']})")
-    lines += ['', 'Table 7.3 style: calculated full-range counts/year (published reference)']
+        lines.append(f"{row['window']:14s} cut={row['fiducial_mm']:2d} mm: {shown(row)}")
+    lines += ['', 'Table 7.3 style: calculated full-range counts/year'+published]
     for row in table73:
-        value = row['calculated_counts_per_year']
-        lines.append(f"{row['category']:16s} cut={row['fiducial_mm']:2d} mm: {value if value is not None else 'missing'} ({row['published_reference_counts_per_year']})")
+        lines.append(f"{row['category']:16s} cut={row['fiducial_mm']:2d} mm: {shown(row)}")
     lines += ['', *notes]
     (directory/'tables.txt').write_text('\n'.join(lines)+'\n')
     print('\n'.join(lines), flush=True)
@@ -103,7 +128,7 @@ def render(directory, spectra, summary):
         else:
             ax.set_ylim(0, 1)
         ax.set(xlim=(0,2000), xlabel='Deposited energy [keV]', ylabel='counts / keV / year',
-               title='Internal radioactivity: '+('20 mm fiducial cut' if cut else 'no fiducial cut'))
+               title=source_title(summary)+': '+('20 mm fiducial cut' if cut else 'no fiducial cut'))
         fig.suptitle(status, fontsize=10)
         ax.legend(fontsize=9)
         for extension in ('png', 'pdf'):

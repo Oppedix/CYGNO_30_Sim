@@ -23,5 +23,4 @@ inline void Configure(const std::string& mode, const std::string& shield,
 }
 inline const char* Physics() { return external ? "QGSP_BIC_HP_EMZ" : "QGSP_BIC_EMZ"; }
 inline const char* SourcePolicy() { return external ? "environmental-surface-v1" : "uniform-volume-v1"; }
-inline const char* Processing() { return external ? "external-track-volumes-v1" : "event-boundaries-and-eof-v2"; }
 }

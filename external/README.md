@@ -29,8 +29,9 @@ inputs are explicit **proxy scenarios**, not validated site predictions; see
   342.8 s of hall exposure** (copper or no shield: R = 4567.39 mm,
   1.206 × 10⁶ s⁻¹, 829.3 s). Analyses read R from the campaign.
 - **Shield.** One of the three options below.
-- **Physics.** `QGSP_BIC_HP_EMZ + G4RadioactiveDecayPhysics`. The output is
-  deposited energy in the gas per primary; no quenching, readout or trigger.
+- **Physics.** `QGSP_BIC_HP_EMZ + G4RadioactiveDecayPhysics`. The gas steps
+  are written and grouped exactly as in internal mode (see
+  [Analysis](#analysis-same-as-internal)); no quenching, readout or trigger.
 
 | Shield | Select with | What is built | Source radius (`cygno-11x7-v1`) |
 |---|---|---|---|
@@ -129,27 +130,46 @@ CYGNO site scripts transfer frozen assets and return S3 campaign archives; no
 private workspace or campaign mount is required on workers. For combined
 replicas, see the [logical campaign joiner](merge/README.md).
 
-## C++ ROOT compact analysis
+## Analysis: same as internal
 
-The standalone [native ROOT guide](analysis/common_c++/README.md#compile) gives
-complete compile/run commands, including CNAF ROOT 6.30.02 and ROOT 6.40.04
-link differences. It compiles `AnalyzeExternal` separately from Geant4 into
-`CYGNO_ANALYSIS_BIN`; single-campaign analysis needs no Geant4 or Python.
-For logical joins, use the [compatible external entry point](merge/README.md),
-which also checks saved input inventories with Python stdlib.
+An external campaign is analysed with the **internal analysis**: the same
+grouping, cuts, tables and figures. Only the normalization and the labels change.
 
-Use a complete **unpacked** external compact/both campaign and a new analysis
-directory. Output: `analysis.root`, `spectra.tsv`, `windows.tsv`, `summary.txt`
-(which states `shield`, `source_radius_mm` and `incident_rate_s`),
-`spectra.png/.pdf`. Deposits are summed over the whole detector per primary,
-separately for total, e-/e+, charged hadrons/ions and other particles. Native
-checks are structural/identity checks; Python performs the full SHA256/track
-relationship audit and raw/compact parity.
+- **What a group is.** Transport writes the gas steps through the same
+  historical state machine as internal campaigns
+  ([output contract](../docs/OUTPUT.md)): only e-, e+ and alpha steps are kept,
+  and consecutive steps are merged by creator process, last ion and ionization.
+  A group is not a primary, not a track and not a physical interaction; one
+  primary can make several groups.
+- **What is counted.** e-/e+ groups, as for internal. Rates are **groups per
+  year, not primaries per year**. Errors are Poisson group counts.
+- **Cuts.** No cut; historical first-position 20 mm fiducial cut. The native ROOT
+  analyzer adds the two nested topology cuts: exactly one active gas volume, then
+  no prompt spatially separated site in another e-/e+ group of the same event
+  (`--coincidence-ns`, default 1 ns; separation > 10 mm).
+- **Windows and bins.** All, E > 10 keV, 10 < E ≤ 400 keV, underflow, 0–2000 keV,
+  overflow; 900 bins over 0–2000 keV.
+- **One category.** `External gamma` or `External neutron`, from the config
+  particle. There are no published reference values for an external spectrum,
+  and the internal Tables 7.2/7.3 references are never shown.
+- **Scale.** `incident_rate_s × 31536000 / generated primaries`, the same for
+  every group. For a [join](merge/README.md), generated primaries are summed over
+  the joined campaigns, and each campaign stays a separate contribution, so
+  groups and topology cuts never mix events from two campaigns.
+- **Neutrons.** Nuclear recoils (and other ions or protons) never form a
+  group, so neutron-induced nuclear-recoil deposits are **not** in the compact
+  output or in these spectra, exactly as in internal campaigns. Only the e-/e+
+  part of a neutron run (for example from capture gammas) is counted. Raw output
+  keeps every step.
+- **Old campaigns.** External campaigns written before this convention
+  (processing `external-track-volumes-v1`, one group per track) are refused by
+  both analyzers with a message asking for a fresh external campaign. They
+  cannot be reanalysed.
 
-## Python analysis
+### Python
 
 Create/activate the [shared Python environment](../docs/SETUP.md#python-analysis-environment-either-workflow),
-then analyze the complete campaign:
+then analyze the complete campaign or join:
 
 ```bash
 # Directory: $CYGNO_SRC on the analysis machine; Python venv active.
@@ -158,25 +178,47 @@ python external/analysis/analyze.py --input "$CYGNO_RUNS/external-v4-gamma-water
   --output "$CYGNO_ANALYSIS_RUNS/external-gamma-water-python-NEW"
 ```
 
-The same command analyzes a copper or no-shield campaign; the shield is read
-from the campaign. Python accepts raw/compact/both **unpacked directories**, not
-internal archives; it checks raw/compact parity for both.
-[Transfer instructions](docs/WORKFLOW.md#provenance-attempts-and-transfer)
+It writes the same files as the internal `study/analyze.py`: `spectra.json`,
+`table7.2.csv`, `table7.3.csv`, `tables.json`, `tables.txt`, `figure7.5` (no cut)
+and `figure7.6` (fiducial) in PNG and PDF, `campaign.json` and
+`analysis-manifest.json`. Titles and the status line say external, particle and
+shield. Python accepts raw, compact or both **unpacked directories**, verifies
+every checksum and track relationship, and for `both` checks raw/compact parity
+exactly as for internal. [Transfer instructions](docs/WORKFLOW.md#provenance-attempts-and-transfer)
 retain the entire campaign and verify an ordinary archive before unpacking.
+
+### Native ROOT
+
+The internal analyzer [`AnalyzeCompactCampaign`](../analysis/common_c++/README.md#compile)
+detects an external campaign or join and needs no other option:
+
+```bash
+"$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/external-v4-gamma-water-production-NEW" \
+  "$CYGNO_ANALYSIS_RUNS/external-gamma-water-root-NEW" [--coincidence-ns VALUE]
+```
+
+It needs compact or both output, and writes the same files as for internal:
+`summary.txt`, `cutflow.md` with the four nested selections, `analysis.root`,
+`figure7.5`, `figure7.6`, `figure_multivolume_veto`, `figure_multisite_veto` and
+the extra stacks/overlays under `figures/`. It checks campaign identity,
+accounting and `SimulationMetadata` (mode, shield, physics list, source and
+shield hashes, source radius) but, like the internal one, does not hash files;
+run the Python analysis or `external/merge/merge.py --verify` for that. For the
+same campaign, both analyzers give identical counts, rates and spectra for the
+no-cut and fiducial selections.
 
 ## Scientific references and boundaries
 
 - [External shields and source sphere](../docs/EXTERNAL_SHIELDING.md), [physics/flux provenance](docs/PHYSICS.md), [output/normalization](docs/OUTPUT.md), [validation and limitations](docs/VALIDATION.md).
 - [Common geometry](../docs/SINGLE_MODULE_GEOMETRY.md).
 - `config/` holds flux/hall/energy probabilities; `macros/` holds standalone examples; the runner generates exact campaign macros.
-- `study/`, `analysis/raw/`, `analysis/compact/` and `analysis/common_c++/` own the external workflow. No detector or CAD is copied here.
+- `study/` runs campaigns, `merge/` joins them, `analysis/` holds only the external identity checks and normalization; grouping, cuts and reports are the internal ones in [`analysis/`](../analysis/README.md). No detector or CAD is copied here.
 
 Gamma combines a 2026 Hall C integral with a cropped historical shape; neutron
 bins use Hall C dry Wulandari integrals with a provisional scalar-flux convention.
 Do not transfer rates to Hall F or claim a 2026 measured spectral shape.
 Normalization uses saved flux/surface conventions and actual generated primaries,
-never internal component activities/masses or Samuele grouping. No quenching,
-response, efficiency, trigger or calibrated NR/ER discrimination is included.
-Charged hadrons include recoil nuclei **and reaction products**. Small or zero
-samples cannot constrain a shielded rate; software success alone is insufficient.
+never internal component activities/masses. No quenching, response, efficiency,
+trigger or calibrated NR/ER discrimination is included. Small or zero samples
+cannot constrain a shielded rate; software success alone is insufficient.
 No external rate has been produced with the water tank yet.

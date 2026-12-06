@@ -25,31 +25,45 @@ python -m unittest discover -s tests -p test_external.py -v
 ```
 
 Python tests cover the config default (`water-tank`), `copper20`/`none`
-overrides in new campaigns, refusal to change the shield inside an existing
-campaign, and `shield` in the native analyzer summary. The condor test checks
+overrides in new campaigns and refusal to change the shield inside an existing
+campaign. Analysis tests (`test_external.py`, `test_external_merge.py`) use a
+small hand-made event set in which every selection removes something: they check
+that the production C++ accumulator groups external steps like the Python
+internal grouping (a fluorine recoil makes no group), the internal analysis on
+raw/compact/both, the flux scale, one external category without published
+references, zero-hit campaigns, refusal of retired per-track files, identical
+Python and native ROOT windows and bins, all four native selections, and that a
+join keeps its members' events apart. The condor test checks
 that the frozen-asset probe passes the config's shield. The runner checks model
 and shield in config, probes, receipts, geometry and ROOT metadata. No internal
 radioactive matrix or source jobs enter external transport.
 
 ## Executed locally
 
-On 2026-12-04, macOS/arm64, Geant4 11.4.2, fresh build of this tree (not the
-CNAF Geant4 11.3.1 target):
+On 2026-12-05, macOS/arm64, Geant4 11.4.2, ROOT 6.40.04, fresh build of this
+tree (not the CNAF Geant4 11.3.1 target), supplied gamma config:
 
 - CTest: 21/21 passed, including the three water-tank tests above.
-- Geant4 `/geometry/test/run` (resolution 100000, tolerance 0) on
-  `cygno-11x7-v1` reported no overlaps with `water-tank` or `copper20`.
-- Printed `CYGNO_EXTERNAL radius_mm` for `cygno-11x7-v1`: 4567.3864287858505
-  (`none`), 4567.3864287858505 (`copper20`, identical to the previous binary),
-  7103.5705179572515 (`water-tank`).
-- Gamma smoke through `external/study/simulate.py`, 1000 primaries, compact, for
-  `water-tank` and for `--shield copper20`: both complete, 1000 generated and
-  processed, 0 aborted. Python and native ROOT analyses of both report the
-  saved shield, the radius above and incident rates 2916896.96 s⁻¹ (water tank)
-  and 1205877.55 s⁻¹ (copper), equal to 0.46 × 4πR_cm².
-- Wall time for 10⁶ gamma primaries, one worker, `cygno-11x7-v1`, compact:
-  35.1 s with the water tank and 28.3 s with copper (about 3 s of each is
-  initialization), i.e. about 32 µs and 25 µs per primary on this machine.
+- `--shield none`, 2,000,000 primaries, `both`: 10,782 e-/e+ groups. Python
+  (raw/compact parity passed) and native ROOT give identical counts, rates and
+  every bin. All energies: no cut 10,782, 20 mm fiducial 6,315; ROOT single
+  volume 5,893, prompt single site 5,649. 10 < E ≤ 400 keV: 8,948, 5,227, 4,868,
+  4,709. Incident rate 1,205,877.55 s⁻¹, so 2×10⁶ primaries are 1.66 s of hall
+  exposure.
+- Default `water-tank`, 200,000 primaries, `both`: no groups; both analyzers
+  complete with zero rates.
+- A join of the 2×10⁶ campaign with a second 500,000-primary campaign
+  (seed 17424): two contributions, 2.5×10⁶ pooled primaries, Python and ROOT
+  identical.
+- A complete campaign written by the previous per-track transport is refused by
+  both analyzers.
+
+Geometry checks from 2026-12-04 still apply because detector and shield
+geometry are unchanged: Geant4 `/geometry/test/run` (resolution 100000,
+tolerance 0) on `cygno-11x7-v1` found no overlaps with `water-tank` or
+`copper20`; `CYGNO_EXTERNAL radius_mm` 4567.3864287858505 (`none`, `copper20`)
+and 7103.5705179572515 (`water-tank`); about 32 µs (water tank) and 25 µs
+(copper) per gamma primary on this machine.
 
 These are software checks. No water-tank production statistics, rate or
 spectrum exists yet, no neutron transport was run with the water tank, and no

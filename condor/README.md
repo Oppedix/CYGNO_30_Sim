@@ -260,10 +260,11 @@ inspection; it never overwrites a campaign. Keep downloads until verification.
 ## 5. Join and analyze: data/ROOT terminal
 
 See [external/merge](../external/merge/README.md) for complete validation rules,
-original-plus-nine and new-only examples, and the compatible external analyzer
-build. Join and analysis outputs can both remain on CNAF. The original analyzer
-source stays untouched; the additional external entry point handles logical joins
-and totals greater than 2^31-1 while preserving single-campaign behavior.
+original-plus-nine and new-only examples, and the analysis commands. Join and
+analysis outputs can both remain on CNAF. A join is analysed by the same
+`AnalyzeCompactCampaign` and `external/analysis/analyze.py` as a single
+campaign; totals above 2^31-1 primaries are supported. Replicas made before the
+external grouping became the internal one are refused: submit fresh replicas.
 
 ## 6. Internal campaigns: one job = one complete campaign
 

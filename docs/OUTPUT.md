@@ -125,10 +125,10 @@ committed. Full campaign preflight requirements remain in force.
 
 ## External mode
 
-The contract above remains the internal default. External reuses the branch
-layouts, with source policy `environmental-surface-v1`, processing convention
-`external-track-volumes-v1` and an additional `SimulationMetadata` tree. It
-retains all particle species with one track per Group. Its primary-event analysis
-and flux normalization are described in [external OUTPUT](../external/docs/OUTPUT.md).
-The existing internal readers reject its processing marker; never interpret the
-same branch layout as proof of identical grouping or physics.
+External campaigns use this same contract: same raw and compact trees, same
+grouping and `CompactProcessingVersion` `event-boundaries-and-eof-v2`. They
+differ only in `RunMetadata.SourcePolicy` (`environmental-surface-v1`), the
+physics list and an extra one-row `SimulationMetadata` tree. Their analysis is
+the internal analysis with a flux normalization; see
+[external OUTPUT](../external/docs/OUTPUT.md). External files written with the
+retired `external-track-volumes-v1` convention are refused by every reader.

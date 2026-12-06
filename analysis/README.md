@@ -1,9 +1,9 @@
-> This is the authoritative **internal** analysis area, also exposed at
-> `internal/analysis`. Its `raw`, `compact`, `common`, `common_c++`, notebooks and
-> `reference_cpp` retain their internal scientific contracts. External has a
-> [separate analysis pipeline](../external/README.md), reusing only explicit
-> low-level schemas/models/validation. Do not use activity normalization on
-> external files.
+> This is the authoritative analysis area, also exposed at `internal/analysis`.
+> Internal and external campaigns are analysed by this same code: same grouping,
+> fiducial and topology cuts, windows, tables and figures. An external campaign
+> is one contribution per run in one category (`External gamma` or
+> `External neutron`), normalized by flux instead of activity × quantity; its
+> thin driver and identity checks live in [external/analysis](../external/README.md#analysis-same-as-internal).
 
 # Canonical analysis
 
@@ -46,7 +46,9 @@ Geant4 StepRecord ───┤                                   │
 - `common/spectra.py` owns energy construction, first-position fiducialization,
   exact windows, ROOT-compatible 900-bin edges, aggregation and variances.
 - `common/normalization.py` preserves per-contribution multiplication order.
-- `common/reporting.py` owns tables, reference transcription and figures.
+- `common/reporting.py` owns tables, reference transcription and figures. For an
+  external summary it shows one category, no published references, and titles
+  naming particle and shield.
 - `reference_cpp/` remains the active optional ROOT reference, including all three
   normalized plotters and the per-volume macro. These are not legacy files.
   `UniformBinning.hh` retains the canonical uniform bin-edge convention on ROOT

@@ -78,9 +78,9 @@ def describe(inputs, *, full=True):
         roots.add(inode); hashes.add(digest)
         if full:
             import uproot
-            from external.analysis.io import groups
+            from external.analysis.io import canonical
             with uproot.open(data, array_cache=None) as f:
-                for _ in groups(f, c): pass
+                for _ in canonical(f, c, rt.read(path/'geometry.json'))[1]: pass
         require(before == inventory(path), 'Input changed during validation: '+str(path))
         total += cfg['primaries']
         require(total <= 2**53-1, 'Total exceeds exact ROOT JSON/double integer range')
@@ -104,7 +104,7 @@ def describe(inputs, *, full=True):
                         'Different executable: compiler/ABI compatibility is unverified (analysis-only Git changes alone are harmless)')
     body = dict(external_join_version=1, status='complete', generated_primaries=total,
                 compatibility=baseline, members=members,
-                normalization='sum integer primary-event counts; scale=incident_rate_s*31536000/sum generated; variance=count*scale^2')
+                normalization='each member a separate contribution of e-/e+ groups; scale=incident_rate_s*31536000/sum generated; variance=count*scale^2')
     return body | dict(fingerprint=rt.object_digest(body))
 
 

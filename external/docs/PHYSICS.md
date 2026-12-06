@@ -99,8 +99,11 @@ Internal keeps `QGSP_BIC_EMZ` and its inherited Z>2 recoil-stopping/decay policy
 That policy cannot describe fluorine/carbon recoil transport. External uses
 `QGSP_BIC_HP_EMZ`, including HP elastic/inelastic/capture/fission below its
 high-precision range, with matching G4NDL; RDM is present once. The external
-tracking callback does not stop heavy ions. All gas deposits and species are
-preserved in raw and compact, including neutral local deposits from model cuts.
+tracking callback does not stop heavy ions. Raw output keeps every gas step of
+every species. Compact output and both analyses keep only e-, e+ and alpha steps
+(the internal grouping), so **neutron-induced nuclear-recoil deposits are not in
+compact output or in the analysed spectra**; only e-/e+ groups, for example from
+capture gammas, are counted ([output](OUTPUT.md#what-a-group-is)).
 
 Geant4 11 reference-list behavior and datasets must be requalified on each target
 environment. HP isotope-file fallback messages (observed for Ar in air) remain

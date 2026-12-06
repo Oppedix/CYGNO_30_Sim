@@ -6,7 +6,6 @@ from study import runtime as rt
 from study.source_matrix import require, LAYOUTS
 
 REPO = rt.REPO
-PROCESSING = 'external-track-volumes-v1'
 PHYSICS = 'QGSP_BIC_HP_EMZ'
 SHIELDS = ('water-tank','copper20','none')  # first is the rdecay01 external default
 MODELS = ('cygno-copper-cathode-v4','cygno-acrylic-v3','cygno-300elj-v2')

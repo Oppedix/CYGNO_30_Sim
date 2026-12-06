@@ -1,6 +1,5 @@
 """Synthetic software validation only: no transport or CNAF worker compatibility evidence."""
 import copy
-import csv
 import json
 from pathlib import Path
 import shutil
@@ -14,15 +13,15 @@ import test_external
 from external.merge import merge as join
 from external.study.config import macro
 from external.study.simulate import check_campaign
-from external.analysis.analyze import spectra
+from external.analysis.analyze import analyze
 from study import runtime as rt
 from fixtures import environment
 
 
-def completed(path, seed=730000001, primaries=1000000000):
+def completed(path, seed=730000001, primaries=1000000000, rows=None):
     env = environment() | dict(source_hash=rt.compiled_source_hash())
     with patch.object(test_external, 'environment', return_value=env):
-        c, data, canonical, _ = test_external.fixture(path, mode='compact', model='cygno-copper-cathode-v4')
+        c, data, canonical, _ = test_external.fixture(path, mode='compact', model='cygno-copper-cathode-v4', rows=rows)
     c['identity']['config'].update(seed=seed, primaries=primaries)
     c['identity']['executable_sha256'] = rt.object_digest('synthetic-executable')
     files = join.build_files({str(p.relative_to(rt.REPO)):rt.digest(p) for p in rt.REPO.rglob('*') if p.is_file() and '.git' not in p.parts})
@@ -57,7 +56,9 @@ class MergeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name); self.a=self.base/'a'; self.b=self.base/'b'
         self.ca,self.da,self.canonical=completed(self.a)
-        self.cb,self.db,_=completed(self.b,seed=730000002,primaries=1500000000)
+        # Replica b's surviving group sits 50 mm from replica a's (same event number and time):
+        # mixing the two replicas' events would make the prompt multi-site cut veto both.
+        self.cb,self.db,_=completed(self.b,seed=730000002,primaries=1500000000,rows=test_external.records(shift=50.))
 
     def test_logical_join_read_only_large_total_and_tampering(self):
         before = {str(p):rt.digest(p) for d in (self.a,self.b) for p in d.rglob('*') if p.is_file()}
@@ -134,37 +135,44 @@ class MergeTests(unittest.TestCase):
         with self.assertRaises(ValueError):join.merge(self.base/'bad',[self.a,self.b])
 
 
+    def test_join_analysis_pools_primaries_and_keeps_runs_apart(self):
+        joined=self.base/'joined';join.merge(joined,[self.a,self.b])
+        summary=analyze(joined,self.base/'analysis')
+        spectra=rt.read(self.base/'analysis/spectra.json')
+        scale=self.ca['incident_rate_s']*31536000/2500000000
+        self.assertEqual(summary['external']['scale_per_year'],scale)
+        self.assertEqual(summary['external']['runs'],2)
+        ids=['hall-c-gamma-2026-proxy_m1','hall-c-gamma-2026-proxy_m2']
+        for item in spectra['windows']:
+            self.assertIn(item['contribution'],ids)
+            self.assertEqual(item['rate_per_year'],item['count']*scale)
+        total={(w['window'],w['fiducial']):w for w in spectra['totals']}
+        self.assertEqual(total[('all',0)]['count'],10);self.assertEqual(total[('all',1)]['count'],8)
+        self.assertEqual(total[('all',1)]['rate_per_year'],4*scale+4*scale)
+        with self.db.open('ab') as f:f.write(b'tampered')
+        with self.assertRaises(ValueError):analyze(joined,self.base/'tampered')
+        self.assertFalse((self.base/'tampered').exists())
+
+
 @unittest.skipUnless(shutil.which('root-config'),'ROOT is not installed')
 class JoinedRootTests(unittest.TestCase):
     setUp = MergeTests.setUp
     @classmethod
     def setUpClass(cls):
-        cls.binary_dir=tempfile.TemporaryDirectory();cls.exe=Path(cls.binary_dir.name)/'AnalyzeExternal'
-        subprocess.run(['bash',str(rt.REPO/'external/merge/build_analyzer.sh'),str(cls.exe)],check=True,capture_output=True)
+        cls.binary_dir=tempfile.TemporaryDirectory();cls.exe=test_external.native_binary(cls.binary_dir.name)
     @classmethod
     def tearDownClass(cls):cls.binary_dir.cleanup()
 
-    def test_native_join_matches_independent_count_reference_and_single(self):
+    def test_native_join_matches_python_and_keeps_runs_apart(self):
         joined=self.base/'joined';join.merge(joined,[self.a,self.b])
-        out=self.base/'analysis'
-        result=subprocess.run([str(self.exe),str(joined),str(out)],capture_output=True,text=True)
+        analyze(joined,self.base/'python')
+        result=subprocess.run([str(self.exe),str(joined),str(self.base/'native')],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr+result.stdout)
-        counts,windows=spectra(self.canonical)
-        scale=self.ca['incident_rate_s']*31536000/2500000000
-        with (out/'spectra.tsv').open() as f:
-            for row in csv.DictReader(f,delimiter='\t'):
-                n=2*counts[row['channel']][int(row['bin'])]
-                self.assertEqual(int(row['MC_events']),n)
-                self.assertAlmostEqual(float(row['annual_events']),n*scale,delta=max(1e-12,abs(n*scale)*1e-14))
-                self.assertAlmostEqual(float(row['annual_variance']),n*scale*scale,delta=max(1e-12,abs(n*scale*scale)*1e-14))
-        with (out/'windows.tsv').open() as f:
-            for row in csv.DictReader(f,delimiter='\t'):
-                self.assertEqual(int(row['positive_MC']),2*windows[row['channel']]['positive'])
-                self.assertEqual(int(row['gt10_le400_MC']),2*windows[row['channel']]['gt10_le400'])
-        for name in ('analysis.root','spectra.png','spectra.pdf','joined-campaign.json'):
-            self.assertGreater((out/name).stat().st_size,0)
-        single=subprocess.run([str(self.exe),str(self.a),str(self.base/'single')],capture_output=True,text=True)
-        self.assertEqual(single.returncode,0,single.stderr)
-        with self.db.open('ab') as f:f.write(b'changed')
+        selections=test_external.assert_native_matches_python(self,self.base/'native',self.base/'python')
+        self.assertEqual(test_external.final_count(selections),2)  # one survivor per replica; 0 if mixed
+        self.assertIn('/ 2500000000 =',(self.base/'native/summary.txt').read_text())
+        for name in ('figure7.5.png','figure_multisite_veto.png','cutflow.md'):
+            self.assertGreater((self.base/'native'/name).stat().st_size,0)
+        self.ca['status']='failed';save(self.a,self.ca)
         invalid=subprocess.run([str(self.exe),str(joined),str(self.base/'invalid')],capture_output=True,text=True)
         self.assertNotEqual(invalid.returncode,0);self.assertFalse((self.base/'invalid').exists())

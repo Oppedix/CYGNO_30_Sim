@@ -49,5 +49,6 @@ embedded verbatim in native ROOT output, including physical-lens metadata.
 ROOT reference programs still accept explicit unit-paired normalization files;
 that interface and historical unversioned-input rules are archived in
 [the pre-v4 reference](history/ANALYSIS-pre-v4.md).
-External uses [its own environmental normalization](../external/docs/OUTPUT.md),
-never internal activity weights.
+External campaigns go through this same analysis, with
+[their own flux normalization](../external/docs/OUTPUT.md) instead of internal
+activity weights.

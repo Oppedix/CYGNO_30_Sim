@@ -82,8 +82,13 @@ U/Th chains in this environment.
 
 [External physics assumptions](../external/docs/PHYSICS.md) and
 [executed validation](../external/docs/VALIDATION.md) are separate from internal
-chain qualification. External uses HP neutron physics, preserves moving ion
-recoils and stores all gas deposits. It does not add a quenching/readout model.
+chain qualification. External uses HP neutron physics and preserves moving ion
+recoils; raw output stores all gas deposits. Compact output and both analyses use
+the internal grouping, which keeps only e-/e+/alpha steps: **neutron-induced
+nuclear-recoil deposits are not in compact output or in the external spectra**,
+and rates count e-/e+ groups, not primaries. External campaigns made before this
+grouping (`external-track-volumes-v1`) are refused; rerun them. It does not add
+a quenching/readout model.
 Hall C integral/shape and neutron flux-convention assumptions are explicit.
 The local macOS/arm64 Geant4 11.3.1 neutron smoke with the `copper20` shield also reproduces PART122
 while decaying a Cu-capture product to Zn66. The failed attempt is retained and

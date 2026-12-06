@@ -130,14 +130,14 @@ mkdir -p "$CYGNO_ANALYSIS_BIN" "$CYGNO_ANALYSIS_RUNS"
 
 For analysis, activate the worker's actual ROOT environment using its site
 instructions, then follow the complete
-[internal analyzer](../analysis/common_c++/README.md#compile) or
-[external analyzer](../external/analysis/common_c++/README.md#compile) recipe.
+[analyzer](../analysis/common_c++/README.md#compile) recipe; the same binary
+analyses internal and external campaigns.
 **ROOT 6.30.02 on CNAF needs both `-lRooFitHS3` and
 `-lRooFitJSONInterface`; tested ROOT 6.40.04 provides JSON through HS3 alone.**
 6.30.02 remains a required supported version. Compile and run the
 [cross-version regression checks](ROOT_COMPATIBILITY.md) after changing C++
 analysis or ROOT installations; a successful newer-version build is insufficient.
-No ROOT activation path is assumed. Geant4 is unnecessary for either analyzer.
+No ROOT activation path is assumed. Geant4 is unnecessary for the analyzer.
 
 For simulation, source `$G4LAB/activate.sh` and use
 `Geant4_DIR=$G4LAB/software/geant4-11.3.1-serial/lib/cmake/Geant4` as in the private
@@ -173,6 +173,6 @@ python -m pip install -r study/requirements-analysis.txt
 ```
 
 Then run the corresponding [internal](../internal/README.md#python-analysis)
-or [external](../external/README.md#python-analysis) analysis. Do not use an
+or [external](../external/README.md#python) analysis. Do not use an
 analysis virtual environment as the simulation interpreter unless its version
 and environment also satisfy the campaign requirements.

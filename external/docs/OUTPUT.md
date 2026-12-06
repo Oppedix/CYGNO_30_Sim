@@ -1,28 +1,33 @@
-# External compact/raw contract and normalization
+# External output, analysis and normalization
 
-The table shapes and units from [shared OUTPUT](../../docs/OUTPUT.md) are reused.
-Internal output retains its existing convention. External `RunMetadata.SourcePolicy`
-is `environmental-surface-v1`; `OutputMetadata.CompactProcessingVersion` is
-`external-track-volumes-v1`. Schema version stays 1 because branch layouts do
-not change. An internal reader rejects this processing convention by default.
+External campaigns write the **same ROOT trees, with the same grouping, as
+internal campaigns** ([shared OUTPUT](../../docs/OUTPUT.md)). Raw `Hits` keeps
+every gas step; compact `Groups`, `GroupVolumes`, `Tracks` and `TrackGroups` come
+from the same historical state machine, and `OutputMetadata.CompactProcessingVersion`
+is `event-boundaries-and-eof-v2`, as for internal. Two things differ:
+`RunMetadata.SourcePolicy` is `environmental-surface-v1`, and there is an extra
+one-row `SimulationMetadata` tree.
 
-## External semantic change
+## What a group is
 
-There is **one Group per event-local track entering sensitive gas**, for all
-particle species, including neutrons, gamma, recoil ions, protons and zero-deposit
-steps. GroupIndex follows first sensitive encounter; each Group contains exactly
-one track. Track deposits add per gas volume in encounter order, even if a track
-is resumed after another one. First coordinates/time are the first step in that
-track/volume, including a zero-deposit first touch. `TrackGroups` has exactly one
-link per stored track. `Nucleus` is empty in external and never used for selection.
-Neutral local energy deposits are retained in the `other` channel, not discarded.
+The state machine keeps only e-, e+ and alpha steps. Consecutive kept steps of
+one event stay in the same group while creator process and last ion label stay
+the same (with the historical ionization rule); otherwise a new group starts.
+Each group stores, per gas volume, the summed deposit and the first position and
+time. A group is **not** a primary, a track or a physical interaction: one
+primary often makes several groups, and one track can be split across groups.
 
-The event-local accumulator buffers one event, not the run. First positions are
-not full track trajectories. Independent primary events have no absolute time
-relation. Captures/secondary deposits within a Geant4 event are included without
-a readout time gate; long-lived activation is not a detector exposure model.
+Gammas, neutrons, protons, recoil nuclei and other ions never form groups. In
+particular, **neutron-induced nuclear recoils are not in compact output**, as in
+internal campaigns; raw `Hits` still has them. `Nucleus` is the most recently
+tracked ion label (in external runs usually empty or a recoil/activation ion),
+never ancestry. Independent primaries have no absolute time relation.
 
-`SimulationMetadata` is a one-row external-only tree:
+External campaigns made before this convention carry
+`CompactProcessingVersion = external-track-volumes-v1` (one group per track, all
+species). Both analyzers refuse them and ask for a fresh external campaign.
+
+## SimulationMetadata
 
 | Field | Type / meaning |
 |---|---|
@@ -36,38 +41,66 @@ a readout time gate; long-lived activation is not a detector exposure model.
 `GeometryHash` still identifies the unmodified common detector dimensions.
 The **full external identity** additionally requires shielding selection, external
 geometry hash, source radius, source hash, physics/data environment and saved
-spectrum/config. Never identify a shielded setup by `GeometryHash` alone.
+spectrum/config. Never identify a shielded setup by `GeometryHash` alone. Both
+analyzers check every field against the campaign.
 
-## Primary-event analysis
+## Analysis
 
-For each EventNumber, sum `EnergyDeposit * 1000` in GroupIndex/VolumeOrder order.
-Add every volume's contribution to `total` and its particle channel. The channels
-are `electromagnetic` (e-/e+), `charged_hadron` (p,d,t,alpha,He3 and named ions),
-and `other` (including neutral local deposits). No quenching is applied.
-Count an event once per channel only if that channel has **positive energy**.
-An event can appear in multiple channel spectra; they must not be added as if
-they partitioned the number of detected primary events. Their energy sums do
-partition the total deposited energy, up to floating-point roundoff.
+Both analyzers run the internal analysis unchanged
+([analysis README](../../analysis/README.md)):
 
-There are 1000 uniform 1-keV bins in [0,1000), plus explicit under/overflow.
-E=1000 keV is overflow. The unbinned window is 10<E<=400 keV. Missing events and
-zero-only events contribute no histogram entries but **remain in generated N**.
-MC variance is Poisson primary-event counts times the square of the annual scale;
-flux, spectral, mechanical and response uncertainties are not included. A zero
-observed bin has zero displayed MC error, not a zero physical upper limit.
+| Step | Rule |
+|---|---|
+| Counted objects | e-/e+ groups (alpha groups are stored but not counted) |
+| Group energy | sum of `EnergyDeposit × 1000` over its gas volumes, in stored order, keV |
+| Fiducial cut | first stored position of the group at least 20 mm inside its gas volume on every axis |
+| Single volume (ROOT only) | exactly one gas volume with deposit > 0 |
+| Prompt single site (ROOT only) | no site of another e-/e+ group in the same event within the coincidence window (default 1 ns) and more than 10 mm away |
+| Windows | all; E > 10 keV; 10 < E ≤ 400 keV; E < 0; 0 ≤ E < 2000 keV; E ≥ 2000 keV |
+| Histogram | 900 bins over 0–2000 keV, plus underflow/overflow |
+| Category | one: `External gamma` or `External neutron` |
+| Errors | Poisson group counts × scale; flux, spectrum and shield-model uncertainties excluded |
 
-## Flux convention
+Rates are **e-/e+ groups per year, not primaries per year**. Missing and
+zero-deposit primaries make no groups but stay in the generated count.
+
+| Python (`external/analysis/analyze.py`) | Native ROOT (`AnalyzeCompactCampaign`) |
+|---|---|
+| `spectra.json` (per-run and total windows, density per category) | `analysis.root` (raw and normalized histograms, `ExactEnergyWindows`, `SelectionEnergyWindows`, `Normalization`, provenance) |
+| `table7.2.csv`, `table7.3.csv`, `tables.json`, `tables.txt` (calculated values only, no published reference column) | `summary.txt`, `cutflow.md` (four nested selections) |
+| `figure7.5` (no cut), `figure7.6` (fiducial), PNG and PDF | `figure7.5`, `figure7.6`, `figure_multivolume_veto`, `figure_multisite_veto`, `figures/stacks/*`, `figures/overlays/*`, PNG and PDF |
+| `campaign.json`, `analysis-manifest.json` | |
+
+Titles and captions name the particle and shield. For the same campaign the
+two analyzers give identical per-run counts, rates, variances and category
+spectra for the no-cut and fiducial selections. Both create a `.partial` (or
+temporary) directory and rename it only after success, and refuse an existing
+output or one inside the campaign.
+
+Python reads raw, compact or both, verifies the campaign (or every member of a
+join) with checksums and all compact relationships, and for `both` requires exact
+raw/compact parity group by group and after normalization. The native analyzer
+needs compact or both; it checks identity, accounting, ordering and the
+`SimulationMetadata` but trusts file contents, as for internal campaigns.
+
+## Flux convention and scale
 
 Let R_mm be the saved `SourceRadius_mm` (it depends on the shield; see
 [external shields](../../docs/EXTERNAL_SHIELDING.md#source-sphere)),
-S=4π(R_mm/10)² in cm², T=365×24×3600 seconds, and N be the actual complete
-`RunAccounting.GeneratedPrimaries` (not sensitive events, stored groups or tracks).
-The simulated live time is N divided by the incident rate below; for the supplied
-gamma config (Φ=0.46 cm⁻²s⁻¹, `inward_current`) the rate is 2.917×10⁶ s⁻¹ with
-the water tank and 1.206×10⁶ s⁻¹ with `copper20`/`none` on `cygno-11x7-v1`.
+S=4π(R_mm/10)² in cm², and N the actual `RunAccounting.GeneratedPrimaries`
+(summed over the campaigns of a join; never sensitive events, groups or tracks).
+For the supplied gamma config (Φ=0.46 cm⁻²s⁻¹, `inward_current`) the incident
+rate is 2.917×10⁶ s⁻¹ with the water tank and 1.206×10⁶ s⁻¹ with
+`copper20`/`none` on `cygno-11x7-v1`; N primaries are N / rate seconds of hall
+exposure.
 
-- `inward_current`: incident rate = Φ × S; scale = Φ × S × T / N.
-- `scalar`: for an isotropic field, inward current = Φ/4; scale = Φ × S × T / (4N).
+- `inward_current`: `incident_rate_s` = Φ × S.
+- `scalar`: for an isotropic field, inward current = Φ/4, so `incident_rate_s` = Φ × S / 4.
+
+Every group gets the same weight, `scale = incident_rate_s × 31536000 / N`
+counts per year. In a join each campaign is a separate contribution with this
+common scale, so events of different campaigns are never grouped or compared by
+the topology cuts.
 
 Lambert incidence has p(μ)=2μ, μ=-direction·outward_normal in [0,1]. It describes
 crossings from an isotropic radiation field; uniform solid-angle directions on a
@@ -76,10 +109,3 @@ of primary misses is used. GPS User histogram values are **bin probabilities**;
 the first point is the lower edge and has zero weight. Source densities must be
 integrated over bin widths and normalized before use, especially for unequal bins.
 The integrated flux applies exactly to the simulated energy support.
-
-C++ reads only Groups/GroupVolumes and small metadata, with finite values,
-ordering, gas-ID and primary-accounting checks. It trusts the completed runner
-campaign for checksums and unused track tables. Python checks those artifacts and
-all compact relationships; use it for the full audit or both-mode parity.
-Both analyzers create a new `.partial` directory and rename after success.
-They reject existing outputs and outputs inside the campaign.

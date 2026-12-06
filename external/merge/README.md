@@ -3,49 +3,43 @@
 ```bash
 python3 external/merge/merge.py \
   --output JOINED_CAMPAIGN --inputs CAMPAIGN_0 CAMPAIGN_1 CAMPAIGN_2
-AnalyzeExternal JOINED_CAMPAIGN NEW_ANALYSIS_OUTPUT
+python3 external/analysis/analyze.py --input JOINED_CAMPAIGN --output NEW_PYTHON_OUTPUT
+AnalyzeCompactCampaign JOINED_CAMPAIGN NEW_ROOT_OUTPUT
 ```
 
 A join is a small `campaign.json` referencing immutable **absolute paths** to the
 original completed external campaigns. There is no `hadd`, ROOT copying, event
 renumbering or mutation of any input (including locks/manifests). Empty primaries
-remain in the denominator. Gamma and neutron, models, layouts, shielding or flux
-conventions cannot be mixed. Only compact/both external campaigns are supported.
+remain in the denominator. Gamma and neutron, models, layouts, shielding, output
+mode or flux conventions cannot be mixed. Only compact/both external campaigns
+are supported.
 
-## Why a separate external analyzer entry point is necessary
+## How a join is analysed
 
-The untouched `external/analysis/common_c++/AnalyzeExternal.cpp` accepts one ROOT
-file and 32-bit event totals. A logical 9B/10B join cannot be encoded for that old
-binary honestly. With the user's approval, `external/merge/AnalyzeExternal.cpp`
-**includes and reuses that original source unchanged**. Build this entry point
-as `AnalyzeExternal` to use the exact same two-argument command for both single
-and joined campaigns. Internal analysis is unchanged. Existing standalone
-campaigns dispatch directly into the original analyzer.
-
-For a join, the entry point verifies every saved input checksum/manifest, then
-runs the original analyzer independently per member in separate child processes.
-It sums their **integer primary-event bin/window counts**, and applies one scale:
+Both analyzers run the internal analysis on a join
+([external analysis](../README.md#analysis-same-as-internal)). Each member
+campaign is a separate contribution: its ROOT file is grouped and cut on its
+own, so groups and topology partners never mix events of two members (event
+numbers restart at 0 in every member). All members share one scale:
 
 ```
 N = sum(GeneratedPrimaries_i)
 scale_per_year = incident_rate_s * 31536000 / N
-annual_events[b] = sum(MC_events_i[b]) * scale_per_year
-annual_variance[b] = sum(MC_events_i[b]) * scale_per_year^2
+rate_per_year = sum(groups_i) * scale_per_year
+variance_per_year2 = sum(groups_i) * scale_per_year^2
 ```
 
-It does not add already-normalized annual spectra or variances. The estimator is
-for identical incident distributions, not a mixture of different fluxes.
-Canonical 1000 one-keV bins, under/overflow, exact `10<E<=400` windows,
-per-primary/channel counting, recoil handling, no quenching and existing Poisson
-MC uncertainty semantics are retained. Flux/model uncertainties are excluded.
-Totals use 64-bit integers, limited to 2^53-1 for exact ROOT JSON/double metadata;
-each original simulation retains its valid Geant4 32-bit count limit.
+Counts are e-/e+ groups, as for internal. The estimator is for identical
+incident distributions, not a mixture of different fluxes. Totals use 64-bit
+integers, limited to 2^53-1 for exact JSON/double metadata; each member keeps
+the valid Geant4 32-bit count limit. Contributions are named `<config id>_m1`,
+`_m2`, … in join order.
 
-The output keeps the original `spectra.tsv`, `windows.tsv`, `analysis.root`,
-`spectra.png`, `spectra.pdf`, `summary.txt` conventions, plus the verbatim joined
-manifest and `members/INDEX/` original analyzer reports. Member ROOT datasets
-remain at their original paths. Bin-rate/count outputs, not a histogram's
-ROOT-version-dependent summary statistics, define the quantitative result.
+The Python analysis first runs `merge.py --verify` on the join (all saved
+checksums and manifests), then the full per-member check and raw/compact parity.
+The native analyzer checks that each member's `campaign.json` still equals the
+copy in the join and that config, geometry and attempt manifests agree, but does
+not hash files; run the Python analysis or `merge.py --verify` for that.
 
 ## Validation and compatibility
 
@@ -127,50 +121,25 @@ Join only the specified complete runs, never a recursive glob selecting old
 attempts/partial campaigns or a previous join. Nested joins are unsupported.
 The input and output locations above stay on CNAF; analysis output may too.
 
-## Compile and run with ROOT 6.30.02 or 6.40.x
+## Analyze
 
-Activate the site's **actual ROOT environment** in this data/analysis terminal
-(no ROOT activation path is guessed), and keep Python >=3.10 on PATH. The
-compiled executable records the absolute path of `merge.py`; keep this checkout
-available or rebuild after moving it. Single-campaign dispatch remains ROOT-only;
-joined dispatch additionally uses Python **stdlib** to recheck saved checksums and
-manifests. Uproot is needed when creating/full-validating joins, not for the
-normal joined C++ dispatch. The explicit verifier command is:
+Compile `AnalyzeCompactCampaign` as in the
+[native ROOT guide](../../analysis/common_c++/README.md#compile) (ROOT 6.30.02 or
+6.40.x, no Geant4, no Python at run time), then:
 
 ```bash
 python3 external/merge/merge.py --output "$STORE/external-gamma-v4-11x7-10B-joined-set01" --verify --full
-```
-
-Build helper (both ROOT versions):
-
-```bash
-root-config --version
-bash external/merge/build_analyzer.sh "$G4LAB/build/root-analysis/AnalyzeExternal"
-export PATH="$G4LAB/build/root-analysis:$PATH"
-AnalyzeExternal "$STORE/external-gamma-v4-11x7-10B-joined-set01" \
+"$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$STORE/external-gamma-v4-11x7-10B-joined-set01" \
   "$STORE/external-gamma-v4-11x7-10B-analysis-set01"
+python3 external/analysis/analyze.py --input "$STORE/external-gamma-v4-11x7-10B-joined-set01" \
+  --output "$STORE/external-gamma-v4-11x7-10B-python-set01"
 ```
 
-For a manual **ROOT 6.30.02** build from the repository root:
-
-```bash
-mkdir -p "$G4LAB/build/root-analysis"
-c++ -O3 -std=c++17 -ffp-contract=off external/merge/AnalyzeExternal.cpp \
-  "-DCYGNO_MERGE_SCRIPT=\"$PWD/external/merge/merge.py\"" \
-  $(root-config --cflags --libs) -lRooFitHS3 -lRooFitJSONInterface \
-  -o "$G4LAB/build/root-analysis/AnalyzeExternal"
-```
-
-On tested ROOT 6.40.04, omit `-lRooFitJSONInterface` if that separate library is
-absent; the helper detects it. Keep `-ffp-contract=off`, avoid fast math and let
-`root-config` set the installation's language standard. No `JSONNode::is_null()`
-is used. See [ROOT compatibility](../../docs/ROOT_COMPATIBILITY.md).
-
-The analyzer verifies the current inputs against the saved inventories before
-analysis; changed input or joined metadata is rejected. As with any reader,
-concurrent external modification is unsupported: storage must remain immutable
-throughout analysis. A failed analysis keeps its `.partial` output and does not
-publish success. A retry uses a new analysis directory after investigating it.
+`--verify --full` streams every member through the Python reader; the Python
+analysis needs the shared analysis environment (uproot, awkward, numpy,
+matplotlib). Keep the members immutable and at their recorded paths during
+analysis. A failed native analysis keeps its `.partial` output and does not
+publish success; retry in a new analysis directory after investigating.
 
 ## Offline scientific regression tests
 
@@ -182,9 +151,10 @@ python3 -m unittest discover -s tests -p test_external.py -v
 
 Synthetic campaigns include billion-primary denominators with few stored hits
 (zero-hit primaries remain counted), unequal primary counts totaling 2.5B,
-independent count/rate/variance/window references, original single-campaign
-analysis, read-only checks, duplicate seeds/inputs, failed receipts/campaigns,
+read-only checks, duplicate seeds/inputs, failed receipts/campaigns,
 incompatible physics/data/source, unexplained binaries and checksum tampering.
-These fixtures are software tests, **not** transport results or worker-image
-compatibility evidence. See the dated execution record in ROOT_COMPATIBILITY.md
-for versions actually compiled/executed; missing ROOT explicitly skips C++ tests.
+A join test gives the second member a surviving group 50 mm from the first
+member's, in the same event number: the prompt multi-site cut keeps both only
+if members stay separate. Python and native ROOT must agree exactly on every
+window and bin. These fixtures are software tests, **not** transport results or
+worker-image compatibility evidence; missing ROOT explicitly skips C++ tests.

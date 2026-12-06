@@ -11,9 +11,9 @@ were retained; they are not part of this feature commit.
 | CMake, app entry points, generated BuildInfo | One explicit Geant4 library; serial/single-worker runner; batch macro errors must propagate; preserve old CLI and source hash gates |
 | `common/DetectorGeometry.hh`, full construction/materials, geometry exporter | Three layouts, analytical solids, one common 5 mm vessel, external optics, no active CAD importer; no new detector tree |
 | Source sampler, gun/messengers, actions | Internal uniform material volume and isotope/full/split chains; RNG draw/order must remain unchanged; heavy ions are stopped in internal |
-| Step extraction, sensitive detector, compact accumulator/writer, metadata | Raw admits all steps but compact groups only e-/e+/alpha; last-ion context is not ancestry; external needs explicit all-track semantics |
+| Step extraction, sensitive detector, compact accumulator/writer, metadata | Raw admits all steps but compact groups only e-/e+/alpha; last-ion context is not ancestry; internal and external use the same grouping |
 | `analysis/raw`, `compact`, `common`, notebooks | Schema/type, relational, grouping and parity checks; preserve internal normalization and report semantics; reuse transport-independent schemas/models/validators |
-| `analysis/common_c++` | Preferred standalone native compact campaign analysis, four internal topology stages, HS3 metadata parsing; source-matrix-specific, not an external normalizer |
+| `analysis/common_c++` | Preferred standalone native compact campaign analysis, four topology stages, HS3 metadata parsing; source-matrix loading for internal, flux loading for external campaigns and joins |
 | `analysis/reference_cpp` and legacy ROOT macros | Internal historical processing/plot parity and separate layout/model guards; retain as internal references, do not adapt assays to environmental flux |
 | `study` config/matrix/preflight/runtime/campaign/archive/analyze | Immutable identity and attempts, accounting, dataset hashes, source snapshots, archive integrity, concurrency/cancellation; reuse neutral process/provenance helpers |
 | Tests and validation | Pure-C++ state-machine replay, synthetic ROOT, C++/Python parity, source/mass, actual geometry and decay smoke; extend rather than replace |
@@ -41,7 +41,7 @@ CMakeLists.txt, app/, src/, include/, common/   one shared transport/geometry
    legacy -> ../legacy
  external/
    README.md, config/, macros/, study/        independent environmental sources/runner
-   analysis/raw/, compact/, common_c++/       external scientific semantics
+   analysis/, merge/                          external identity checks, flux scale, joins
    cluster/, docs/                            external operations/physics/validation
 ```
 
@@ -52,13 +52,13 @@ layouts and existing source-hash inventories. A wholesale move would change all
 of those for no physical benefit. The two areas require their **common parent
 checkout**; neither pretends to be a separately exportable Geant4 repository.
 
-`analysis/common` remains the authoritative internal science plus low-level
-format/model utilities used explicitly by external. `analysis/common_c++` remains
-internal, not a misleading universal normalizer. External has its own native
-ROOT executable and separate primary-event normalization. Generic schema and
-relationship validation are reused with an explicit external argument whose
-default remains internal. Internal readers reject external processing markers.
-No existing scientific selection/assay algorithm is rewritten or copied.
+`analysis/common` and `analysis/common_c++` are the one analysis for both
+areas: external campaigns are grouped, cut, tabulated and plotted by the same
+code, as one contribution per run in one external category, with a flux scale
+instead of activity × quantity. `external/analysis` only checks external identity
+(`SimulationMetadata`) and builds that scale. Files from the retired per-track
+external convention are refused. No scientific selection/assay algorithm is
+copied.
 
 ## Reach and risks checked
 
