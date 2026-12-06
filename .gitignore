@@ -24,6 +24,8 @@ Testing/
 *.swp
 __pycache__/
 *.py[cod]
+# Jupyter writes these when a file is opened in its editor; untracked files block asset freezing.
+.ipynb_checkpoints/
 # Historical reference .out/.data text files are intentionally NOT ignored.
 
 # Executables from historical manual compilation
