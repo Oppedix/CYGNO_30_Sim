@@ -35,6 +35,11 @@ def group(event=0, x=0., time=0., energy=.02, particle='e-', extra=()):
                  volumes={0: GroupVolume(energy, x, 0., 0., time), **dict(extra)})
 
 
+def track(end):
+    """Starts at the origin and reaches x=end."""
+    return Group(0, 'e-', 'unused', 'unused', volumes={0: GroupVolume(.02, 0., 0., 0., 0., (0.,0.,0.), (float(end),0.,0.))})
+
+
 def cases():
     """A--M plus zero-active, stored-first, partner-zero and Euclidean checks."""
     yes, veto, outside, not_er = (True,)*3, (True,True,False), (True,False,False), (False,)*3
@@ -61,7 +66,10 @@ def cases():
         ('first_zero', [group(energy=0,extra=[(1,GroupVolume(.01,20,0,0,0))]),group()], [veto,veto]),
         ('zero_partner', [group(),group(x=40,energy=0)], [yes,outside]),
         ('positron', [group(),group(x=20,particle='e+')], [veto,veto]),
-        ('same_group_blind_spot', [group(energy=.2)], [yes]),
+        # A deposit next to a track is not separate, however far the track started.
+        ('beside_track', [track(25),group(x=30)], [yes,veto]),
+        ('track_edge', [track(15),group(x=25)], [yes,veto]),
+        ('beyond_track', [track(15),group(x=26)], [veto,veto]),
     ]
 
 

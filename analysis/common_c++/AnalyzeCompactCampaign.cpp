@@ -269,7 +269,8 @@ void exportOverlay(const fs::path& stem, const TH1D& initial, const TH1D& final,
 // A group is one electron or positron with every electron it knocks out. It is one
 // detector candidate if it passes the cuts.
 struct Site {
-    double x, y, z, timeNs;
+    double x, y, z, timeNs; // First step.
+    std::array<float, 3> low, high; // Box around all steps.
 };
 struct ERGroup {
     double energyKeV = 0.;
@@ -279,15 +280,16 @@ struct ERGroup {
 
 // Only other ER groups in THIS Geant4 event can veto a candidate. A partner
 // need not be fiducial. No process/track/ancestry labels enter.
-// A candidate may touch several volumes: a partner site next to ANY of its sites
-// is not separated from it. A candidate without active sites cannot be vetoed.
-// Compact cannot resolve two sites compressed into the same group AND volume.
+// The distance goes from the start of the partner to the whole candidate, one box per
+// volume: a deposit next to the track is not separated from it, wherever the track started.
+// A candidate without active sites cannot be vetoed.
 bool separatedPartner(const ERGroup& candidate, const Site& partner, const TopologyParameters& parameters) {
     bool prompt = false;
     for (const auto& site : candidate.activeSites) {
-        const double dx = site.x - partner.x;
-        const double dy = site.y - partner.y;
-        const double dz = site.z - partner.z;
+        const auto outside = [&](int axis, double value) {
+            return std::max({site.low[axis] - value, value - site.high[axis], 0.});
+        };
+        const double dx = outside(0, partner.x), dy = outside(1, partner.y), dz = outside(2, partner.z);
         if (!(std::sqrt(dx * dx + dy * dy + dz * dz) > parameters.distanceMm)) return false;
         prompt |= std::abs(site.timeNs - partner.timeNs) <= parameters.coincidenceNs;
     }
@@ -341,7 +343,7 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
            << "then no prompt spatially separated site in another ER group. "
            << "A site is a gas volume with total deposited energy > 0; zero-energy touches do not veto.\n\n"
            << "Coincidence window: **" << parameters.coincidenceNs << " ns** (inclusive dt <= window; default 1 ns). "
-           << "Spatial threshold: **" << parameters.distanceMm << " mm** (strict distance > threshold from every site of the group; equality survives). "
+           << "Spatial threshold: **" << parameters.distanceMm << " mm** (strict distance > threshold from the start of the other group to the box around the whole track; equality survives). "
            << "Only other e-/e+ groups in the SAME EventNumber supply partner sites, even if those groups fail "
            << "the fiducial cut. Alpha/gamma groups are neither ER candidates nor partners.\n\n"
            << "FirstHitTime_ns is event-relative, with no absolute timing relation between independent primaries. "
@@ -349,9 +351,8 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
            << "Low expected background rates motivate neglecting accidental coincidences between independent physical events. "
            << "Prompt spatial multi-site / Compton-like topology does not establish a Compton interaction. The groups use "
            << "which electron knocked out which, the cuts use no MC truth.\n\n"
-           << "Compact stores only the first position/time for each group × gas volume (including a zero-energy first step). "
-           << "It can identify separated groups and within-event coincidence, but cannot recover "
-           << "distinct physical sites compressed into the SAME group AND gas volume.\n\n"
+           << "Compact stores the first position/time and the box around all steps for each group × gas volume. "
+           << "A deposit inside the box of a long track counts as next to it.\n\n"
            << "A group that crosses modules counts once and is kept, as if the reconstruction joined its tracks. "
            << "The coincidence cut must be evaluated on signal: a recoil electron can make X-rays or bremsstrahlung.\n\n"
            << "Tables use the full `all` energy window, including histogram flows. Expected events/year keep the "
@@ -461,6 +462,12 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
     branch(volumes, "y_first", "Double_t", &y);
     branch(volumes, "z_first", "Double_t", &z);
     branch(volumes, "FirstHitTime_ns", "Double_t", &firstTimeNs);
+    std::array<float, 3> low{}, high{};
+    for (int axis = 0; axis < 3; ++axis) {
+        const std::string name(1, "xyz"[axis]);
+        branch(volumes, (name + "_min").c_str(), "Float_t", &low[axis]);
+        branch(volumes, (name + "_max").c_str(), "Float_t", &high[axis]);
+    }
     for (auto* table : {&groups, &volumes}) {
         table->SetCacheSize(16 * 1024 * 1024); // Bounded read-ahead for selected branches.
         for (int i = 0; i < table->GetListOfBranches()->GetEntries(); ++i) {
@@ -515,12 +522,16 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
             require(std::isfinite(depositedMeV) && std::isfinite(x) && std::isfinite(y) && std::isfinite(z) &&
                     std::isfinite(firstTimeNs),
                     "Nonfinite group volume");
+            const std::array<double, 3> first{x, y, z};
+            for (int axis = 0; axis < 3; ++axis)
+                require(low[axis] <= static_cast<float>(first[axis]) && static_cast<float>(first[axis]) <= high[axis],
+                        "First position outside the group box");
             // Multiply EACH MeV deposit before addition, in stored VolumeOrder.
             // No sum-in-MeV-then-convert, reassociation, or fused multiply-add.
             energy += depositedMeV * 1000.;
             // A zero-energy touch is not a detectable site. Use the
             // stored first position/time, even if the first step deposited zero.
-            if (depositedMeV > 0.) reconstructed.activeSites.push_back({x, y, z, firstTimeNs});
+            if (depositedMeV > 0.) reconstructed.activeSites.push_back({x, y, z, firstTimeNs, low, high});
 
             // ------------------------------------------------------------
             // 5. Apply the 20 mm fiducial cut
@@ -607,7 +618,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             << "Topology: " << topologyCaption.str()
             << "; idealized prompt spatial multi-site / Compton-like topology, ER partners only.\n"
             << "Site: gas volume with total deposit > 0; a group may have several.\n"
-            << "Compact blind spot: distinct sites in the same group AND gas volume.\n\n";
+            << "Distance: from the start of the other group to the box around the whole track.\n\n";
     auto* provenance = output.mkdir("provenance");
     provenance->cd();
     TNamed("CampaignPath", campaignPath.c_str()).Write();
@@ -641,8 +652,8 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
     TParameter<double>("CoincidenceWindow_ns", parameters.coincidenceNs).Write();
     TParameter<double>("MultisiteDistance_mm", parameters.distanceMm).Write();
     TNamed("TopologyConvention", (topologyCaption.str() +
-        "; same-event other ER groups only; active volume deposit > 0; first stored position/time; "
-        "idealized feasibility cut, no truth-process veto; same-group/same-volume blind spot").c_str()).Write();
+        "; same-event other ER groups only; active volume deposit > 0; from the start of the partner to the box of the candidate; "
+        "idealized feasibility cut, no truth-process veto").c_str()).Write();
     TNamed("HistogramConvention", "900 bins [0,2000); category regular bins counts/keV/year; flows counts/year").Write();
     for (const auto& name : report.provenanceFiles)
         TObjString(readText(campaignPath / name).c_str()).Write(name.c_str());

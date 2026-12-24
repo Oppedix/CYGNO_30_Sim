@@ -86,8 +86,9 @@ trees, use `EventNumber` together with `GroupIndex`.
 | Tree | One row per | Columns |
 |---|---|---|
 | `Groups` | group | `EventNumber`, `GroupIndex`, `ParticleName`, `Nucleus`, `ProcessType`, `StepCount`, `TrackCount`, `VolumeCount` |
-| `GroupVolumes` | drift volume of a group | `EventNumber`, `GroupIndex`, `VolumeOrder`, `VolumeNumber`, `EnergyDeposit`, `x_first`, `y_first`, `z_first`, `FirstHitTime_ns` |
+| `GroupVolumes` | drift volume of a group | `EventNumber`, `GroupIndex`, `VolumeOrder`, `VolumeNumber`, `EnergyDeposit`, `x_first`, `y_first`, `z_first`, `FirstHitTime_ns`, `x_min`, `y_min`, `z_min`, `x_max`, `y_max`, `z_max` |
 
+- `x_min` to `z_max` are the box around the starts of all steps of the group in that volume.
 - `GroupIndex` starts from 0 in every event. `TrackCount` is the number of particle tracks in the group.
 - `x_first`, `y_first`, `z_first` and `FirstHitTime_ns` belong to the first step of the group in that volume, even if
   it left no energy. They are not averages.

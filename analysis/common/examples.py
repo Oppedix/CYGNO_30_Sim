@@ -22,7 +22,7 @@ def write_example(path):
     import uproot
     from analysis.raw.io import HITS_SCHEMA
     from analysis.raw.preprocess import groups
-    from analysis.compact.io import SCHEMAS
+    from analysis.compact.io import BOX, SCHEMAS
     from analysis.common.io import FORMAT_SCHEMA, TIMING_DEFINITION, PROCESSING_VERSION, OUTPUT_SCHEMA_VERSION, METADATA
     from study.runtime import ACCOUNTING_FIELDS
     base=dict(EventNumber=0,ParticleName='e-',ParticleID=2,ParticleTag=0,ParentID=1,x_hits=0.,y_hits=0.,z_hits=0.,
@@ -40,7 +40,8 @@ def write_example(path):
             Nucleus=g.nucleus,ProcessType=g.process,StepCount=g.step_count,TrackCount=g.track_count,VolumeCount=len(g.volumes)))
         for order,(number,v) in enumerate(g.volumes.items()):
             data['GroupVolumes'].append(dict(EventNumber=g.event,GroupIndex=g.group_index,VolumeOrder=order,VolumeNumber=number,
-                EnergyDeposit=v.energy,x_first=v.x,y_first=v.y,z_first=v.z,FirstHitTime_ns=v.first_hit_time_ns))
+                EnergyDeposit=v.energy,x_first=v.x,y_first=v.y,z_first=v.z,FirstHitTime_ns=v.first_hit_time_ns,
+                **dict(zip(BOX,v.low+v.high))))
     with uproot.recreate(path) as f:
         f.mktree('Hits',HITS_SCHEMA);f['Hits'].extend(chunks)
         for name,schema in SCHEMAS.items():

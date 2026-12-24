@@ -3,7 +3,7 @@ from study.runtime import ACCOUNTING_FIELDS, validate_accounting
 from study.source_matrix import require
 
 METADATA = dict(GeometryHash='geometry_hash', Layout='layout', DetectorModel='model', SourcePolicy='source_policy')
-TYPES = {'int32': {'int32_t', 'int'}, 'float64': {'double'}, 'string': {'char*'}}
+TYPES = {'int32': {'int32_t', 'int'}, 'float64': {'double'}, 'float32': {'float'}, 'string': {'char*'}}
 
 
 def tree(file, name, schema, one=False):

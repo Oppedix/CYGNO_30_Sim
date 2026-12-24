@@ -2,7 +2,6 @@
 
 Consumes ordered canonical Groups, buffering only one event. Unlike spectra.py,
 this opt-in study requires finite stored times; legacy raw None times are errors.
-Group is inherited bookkeeping, not necessarily one interaction or one track.
 """
 from itertools import groupby
 import math
@@ -16,14 +15,20 @@ def active_volumes(group):
     return [volume for volume in group.volumes.values() if volume.energy > 0]
 
 
+def box_distance(site, partner):
+    """From the first position of the partner to the box of the site; 0 inside."""
+    return math.sqrt(sum(max(low-p, p-high, 0.)**2 for low, p, high in
+                         zip(site.low, (partner.x, partner.y, partner.z), site.high)))
+
+
 def selection_decisions(groups, geometry, coincidence_ns=1., multisite_distance_mm=10.):
     """Yield (Group, three nested flags), retaining input order, including non-ER.
 
-    A site is an active volume's stored first position/time, not necessarily the
-    first positive step. A site of another ER group vetoes the candidate if it is
-    prompt with one of its sites and separated from all of them. Partners need not
-    be fiducial. No MC truth is used. Same-group/same-volume physical sites cannot
-    be resolved in compact data.
+    A site is an active volume of a group: its first position and time (not necessarily
+    of the first positive step) and the box around all its steps. The site of another ER
+    group vetoes the candidate if it is prompt with one of the candidate's sites and starts
+    outside all their boxes, farther than the given distance. Partners need not be
+    fiducial. No MC truth is used.
     """
     if not math.isfinite(coincidence_ns) or coincidence_ns <= 0:
         raise ValueError('coincidence_ns must be positive and finite')
@@ -50,6 +55,6 @@ def selection_decisions(groups, geometry, coincidence_ns=1., multisite_distance_
             partners = [p for j, other in enumerate(sites) if j != i for p in other]
             single_site = inside and not any(
                 any(abs(own.first_hit_time_ns - p.first_hit_time_ns) <= coincidence_ns for own in sites[i])
-                and min(math.dist((own.x, own.y, own.z), (p.x, p.y, p.z)) for own in sites[i]) > multisite_distance_mm
+                and min(box_distance(own, p) for own in sites[i]) > multisite_distance_mm
                 for p in partners)
             yield group, (er, inside, single_site)

@@ -3,6 +3,8 @@
 // One group = one electron, positron or alpha plus every electron it knocks out,
 // directly or through other electrons. docs/ANALYSIS.md compares it with the thesis rule.
 #include "cygno/output/StepRecord.hh"
+#include <algorithm>
+#include <array>
 #include <functional>
 #include <map>
 #include <set>
@@ -12,7 +14,8 @@
 namespace cygno::output {
 struct GroupVolume {
   int volumeNumber;
-  double energy, x, y, z, firstTime;
+  double energy, x, y, z, firstTime; // Position and time of the first step.
+  std::array<float,3> low, high;     // Smallest box around the starts of all its steps.
 };
 struct GroupRecord {
   int eventNumber=-1, groupIndex=0, stepCount=0;
@@ -34,8 +37,16 @@ public:
     ++group.stepCount;
     group.tracks.insert(s.particleID);
     const auto inserted=group.volumeIndex.emplace(s.volumeNumber,group.volumes.size());
-    if (inserted.second) group.volumes.push_back({s.volumeNumber,s.energyDeposit,s.x,s.y,s.z,s.globalTimeNs});
-    else group.volumes[inserted.first->second].energy+=s.energyDeposit;
+    const std::array<float,3> point{static_cast<float>(s.x),static_cast<float>(s.y),static_cast<float>(s.z)};
+    if (inserted.second) {
+      group.volumes.push_back({s.volumeNumber,s.energyDeposit,s.x,s.y,s.z,s.globalTimeNs,point,point});
+      return;
+    }
+    auto& volume=group.volumes[inserted.first->second];
+    volume.energy+=s.energyDeposit;
+    for (int i=0; i<3; ++i) {
+      volume.low[i]=std::min(volume.low[i],point[i]); volume.high[i]=std::max(volume.high[i],point[i]);
+    }
   }
   // Groups leave in the order in which they started.
   void EndEvent() {

@@ -4,9 +4,11 @@ Merge the two sorted tree streams by event; validate keys, ordering, counts and
 foreign keys before exposing that event. Memory is bounded by one event plus two
 uproot chunks.
 """
+from ctypes import c_float
 from itertools import groupby
 import math
 from analysis.common.io import rows
+from analysis.compact.io import BOX
 from analysis.common.model import Group, GroupVolume
 from study.source_matrix import require, LAYOUT_MODULE_COUNTS
 
@@ -41,7 +43,10 @@ def reconstruct(event, data, layout):
         require(0 <= volume < 2*LAYOUT_MODULE_COUNTS[layout], 'Invalid compact gas copy')
         values = [row[k] for k in ('EnergyDeposit','x_first','y_first','z_first','FirstHitTime_ns')]
         require(all(math.isfinite(v) for v in values), 'Nonfinite group volume')
-        group.volumes[volume] = GroupVolume(*values)
+        box = [row[k] for k in BOX]
+        require(all(a <= c_float(v).value <= b for a,v,b in zip(box[:3],values[1:4],box[3:])),
+                'First position outside the group box')
+        group.volumes[volume] = GroupVolume(*values, tuple(box[:3]), tuple(box[3:]))
         previous = (key,order)
     for row in data['Groups']:
         require(len(groups[row['GroupIndex']].volumes)==row['VolumeCount'], 'Group relationship count mismatch')

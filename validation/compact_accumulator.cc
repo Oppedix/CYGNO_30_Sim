@@ -12,7 +12,8 @@ int main(int argc,char** argv) {
     int order=0;
     for (const auto& v:g.volumes) std::cout << "V " << g.eventNumber << ' ' << g.groupIndex << ' '
       << order++ << ' ' << v.volumeNumber << ' ' << v.energy << ' ' << v.x << ' ' << v.y << ' '
-      << v.z << ' ' << v.firstTime << '\n';
+      << v.z << ' ' << v.firstTime << ' ' << v.low[0] << ' ' << v.low[1] << ' ' << v.low[2] << ' '
+      << v.high[0] << ' ' << v.high[1] << ' ' << v.high[2] << '\n';
   });
   StepRecord s; int event=-1;
   while(std::cin >> s.eventNumber >> s.particleID >> s.particleTag >> s.parentID >> s.volumeNumber

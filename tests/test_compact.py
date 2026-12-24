@@ -53,6 +53,7 @@ class CompactTests(unittest.TestCase):
             (1,2,'e+','conv',2,2,{0:(2,5)}),(1,3,'alpha','conv',1,1,{0:(1,5)}),
             (3,0,'alpha','RadioactiveDecay',1,1,{0:(1,0)})])
         self.assertEqual(canonical[0].volumes[0].first_hit_time_ns,17)
+        self.assertEqual((canonical[1].volumes[0].low,canonical[1].volumes[0].high),((0,0,0),(99,0,0)))  # every step of the track
         records=difficult_rows()
         for split in range(len(records)+1):
             self.assertEqual(list(raw_groups([timed_chunk(records[:split]),timed_chunk(records[split:])])),canonical)
@@ -113,6 +114,8 @@ class CompactTests(unittest.TestCase):
             lambda d:d['GroupVolumes'][0].update(GroupIndex=99),
             lambda d:d['GroupVolumes'][0].update(FirstHitTime_ns=float('nan')),
             lambda d:d['GroupVolumes'][0].update(VolumeNumber=150),
+            lambda d:d['GroupVolumes'][0].update(x_min=41.),  # box without the first position
+            lambda d:d['GroupVolumes'][0].update(z_max=float('nan')),
             lambda d:d['Groups'][0].update(EventNumber=-1),
         ]
         for mutate in mutations:

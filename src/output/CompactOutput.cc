@@ -11,6 +11,7 @@ void Book(int expected,const char* name,std::initializer_list<std::pair<const ch
   for(const auto& c:columns) {
     if(c.second=='I') m->CreateNtupleIColumn(id,c.first);
     else if(c.second=='D') m->CreateNtupleDColumn(id,c.first);
+    else if(c.second=='F') m->CreateNtupleFColumn(id,c.first);
     else m->CreateNtupleSColumn(id,c.first);
   }
   m->FinishNtuple(id);
@@ -20,7 +21,8 @@ void BookCompact() {
   Book(groups,"Groups",{{"EventNumber",'I'},{"GroupIndex",'I'},{"ParticleName",'S'},
     {"Nucleus",'S'},{"ProcessType",'S'},{"StepCount",'I'},{"TrackCount",'I'},{"VolumeCount",'I'}});
   Book(volumes,"GroupVolumes",{{"EventNumber",'I'},{"GroupIndex",'I'},{"VolumeOrder",'I'},
-    {"VolumeNumber",'I'},{"EnergyDeposit",'D'},{"x_first",'D'},{"y_first",'D'},{"z_first",'D'},{"FirstHitTime_ns",'D'}});
+    {"VolumeNumber",'I'},{"EnergyDeposit",'D'},{"x_first",'D'},{"y_first",'D'},{"z_first",'D'},{"FirstHitTime_ns",'D'},
+    {"x_min",'F'},{"y_min",'F'},{"z_min",'F'},{"x_max",'F'},{"y_max",'F'},{"z_max",'F'}});
 }
 void WriteGroup(const GroupRecord& g) {
   auto* m=G4AnalysisManager::Instance();
@@ -35,7 +37,9 @@ void WriteGroup(const GroupRecord& g) {
     m->FillNtupleIColumn(volumes,2,order++); m->FillNtupleIColumn(volumes,3,v.volumeNumber);
     m->FillNtupleDColumn(volumes,4,v.energy); m->FillNtupleDColumn(volumes,5,v.x);
     m->FillNtupleDColumn(volumes,6,v.y); m->FillNtupleDColumn(volumes,7,v.z);
-    m->FillNtupleDColumn(volumes,8,v.firstTime); m->AddNtupleRow(volumes);
+    m->FillNtupleDColumn(volumes,8,v.firstTime);
+    for (int i=0; i<3; ++i) { m->FillNtupleFColumn(volumes,9+i,v.low[i]); m->FillNtupleFColumn(volumes,12+i,v.high[i]); }
+    m->AddNtupleRow(volumes);
   }
 }
 }
