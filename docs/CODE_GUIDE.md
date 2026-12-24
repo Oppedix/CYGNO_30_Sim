@@ -1,125 +1,60 @@
-# Architecture and event lifecycle
+# Code guide
 
-For the default internal v5, start with `config/study/cygno-11x7-v5.json` and a generated study macro, then follow this path:
+Where things are in the code, what happens in one event, and what to edit for the usual changes.
 
-```text
-macro → primary sampler → Geant4 transport/TrackingAction → sensitive gas StepRecord
-  ├─ raw Hits → analysis.raw.preprocess ───────────────┐
-  └─ compact accumulator → trees → compact reader ───┤
-                                                     ▼
-                                              canonical groups
-                                                     ▼
-                              common spectra/normalization/reporting
-                                                     ▼
-                                          spectra / tables / figures
-```
+## Directories
 
-`app/rdecay01.cc` chooses interactive/batch mode, the Ranecu RNG, the run manager,
-`DetectorConstruction`, the internal `QGSP_BIC_EMZ` (external `QGSP_BIC_HP_EMZ`) reference list
-plus `G4RadioactiveDecayPhysics`, and `ActionInitialization`. It initializes the kernel
-before executing the macro. Batch macro errors now return a failure status.
-
-`src/geometry/DetectorConstruction.cc` defines materials, builds named solids and
-logical volumes, and places them using the shared layout in
-`common/DetectorGeometry.hh`. A solid is a shape; a logical volume adds material;
-a physical placement supplies position and copy number. All component placements
-are World daughters with translations only. The shared gas logical volume gets a
-worker-local `SensitiveDetector` in `ConstructSDandField`.
-
-`src/source/PrimaryGeneratorAction.cc` owns isotope and source-component UI
-commands and the particle gun. `RadioactiveSourceSampler.cc` resolves a component
-list, picks a placement and samples its uniform material volume. It does not own or
-modify detector solids. Invalid source lists fail explicitly.
-
-For each run, `RunAction` creates a new `Run` accumulator and opens an output file.
-The worker analysis manager books the selected output trees once during action construction; closing
-a run resets rows while preserving the booking. Give successive runs distinct
-`/output/OutFile` basenames to retain both files. The master merges worker run
-statistics; ROOT worker files remain separate.
-
-For each event, Geant4 calls `GeneratePrimaries` **before**
-`BeginOfEventAction`. The generator applies pending isotope settings, samples the
-source position, sets the gun and immediately creates that event's vertex.
-`EventAction` resets bookkeeping, then prints the completed decay-chain summary
-at event end. It no longer selects or samples the source.
-
-`TrackingAction` implements the inherited decay policy and updates the sensitive
-detector's last-ion label. It records actual track-1 primary metadata, fixing the
-former first-run geantino summary. During transport every gas step calls
-`SensitiveDetector::ProcessHits`, which delegates to `src/output/HitOutput.cc`.
-The latter extracts one StepRecord, including pre-step global time/ns. Enabled
-raw and compact sinks consume that same record. Raw remains unfiltered; compact
-uses the historical state machine and flushes at sensitive-detector EndOfEvent.
-No output code calls an RNG or changes transport.
-
-`analysis/reference_cpp/` is the optional CERN ROOT reference target group. `ProcessEvents.cc` implements
-grouping, and the short `SimpleProcessEvents.cpp` handles paths/options. Plotters
-share `analysis/reference_cpp/DetectorGeometry.hh`, an adapter over the selected numerical layout,
-and `analysis/reference_cpp/FileIdentity.hh`, the raw/processed layout and model guard. RunAction
-records a separate one-row identity ntuple per worker file without altering Hits.
-`validation/` links the actual simulation library, builds diagnostic tools and
-runs synthetic ROOT fixtures. Test output stays in the build tree.
-
-## Directory responsibilities
-
-| Directory | Responsibility |
+| Directory | Content |
 |---|---|
-| `app/` | Application entry point |
-| `include/cygno/`, `src/` | Matching geometry, source, actions and output classes |
-| `common/` | Library-independent geometry definitions; generated-header template |
-| `config/` | Current example, visualization, historical run and normalization inputs |
-| `analysis/` | Canonical Python model, raw/compact readers, common analysis, active C++ references |
-| `study/` | Matrix/config validation, isolated runner, decay preflight, figure/table export |
-| `validation/` | Software regressions and diagnostic macros |
-| `docs/` | Researcher documentation and migration record |
-| `data/` | External Geant4 data examples, reference text and license |
-| `legacy/` | Inactive custom physics/histograms, historical scripts and source copies |
+| `app/` | the two programs: `rdecay01.cc` (simulation) and `geometry_quantities.cc` (masses and pieces) |
+| `common/` | dimensions of detector, lenses and shields; names of models and layouts |
+| `src/`, `include/cygno/` | the simulation: `geometry`, `source`, `actions`, `output` |
+| `config/study/` | campaign configs, activity matrices, scenarios |
+| `study/` | internal runner, preflight, archive, Python analysis |
+| `external/` | external configs, runner, join, identity checks |
+| `internal/` | internal guide, and links to the directories above |
+| `analysis/` | [analysis code](../analysis/README.md) |
+| `condor/` | CNAF queue scripts |
+| `tests/`, `validation/` | [tests](VALIDATION.md): Python and C++ |
+| `visuals/` | [pictures](../visuals/README.md) and the program that makes them |
+| `data/`, `legacy/`, `docs/history/` | reference material and old code; not used by the simulation |
 
-The active CMake source list is explicit. `PhysicsList` and `HistoManager` in
-`legacy/scaffolding` are not linked. Their behavior must not be mistaken for the
-active reference physics list. The complete original-to-current move mapping is
-[FILE_MOVES.json](FILE_MOVES.json).
+## One event
 
-## Legacy combined study entry points
+1. `rdecay01.cc` reads mode, model, layout and shield from the command line, builds the detector
+   (`DetectorConstruction`) and runs the macro.
+2. `PrimaryGeneratorAction` creates one particle. Internal: a nucleus at a point chosen by
+   `RadioactiveSourceSampler`. External: a gamma or neutron on the sphere, from the Geant4 particle source.
+3. Geant4 follows all particles. `TrackingAction` stops recoil nuclei (internal mode only), ends chains at the wanted
+   nucleus and remembers the last nucleus.
+4. For every step in a drift volume, `SensitiveDetector` makes one `StepRecord`. In raw mode it is written; in
+   compact mode `CompactAccumulator` adds it to a [group](ANALYSIS.md#groups).
+5. At the end of the event the last group is written. At the end of the run `RunAction` writes the metadata and prints the
+   number of events, which the runner checks.
 
-`study/source_matrix.py` validates the matching v4 assay matrix (historical schemas remain for reproducibility), isotope boundaries and
-kg/piece quantities. `legacy/study/combined/runner.py` creates exact macros and seeds, preflights the
-effective environment, verifies actual generation/processing and preserves immutable
-attempts. `legacy/study/combined/root_io.py` validates ROOT identity/accounting and exports the
-existing plotter's exact windows. `legacy/study/combined/figures.py` formats plots/tables from those
-normalized outputs; it does not simulate, regroup events or renormalize activities.
-`study/preflight.py` tests long-lived daughters and full Th/Bi transport. C++ only
-observes the RDM setting; explicit macros set it. Worker progress is logged every
-500 completed events without changing RNG calls or transport.
+Around this, the runner (`study/simulate.py` or `external/study/simulate.py`) writes the macros, starts one process per job and records
+[what was used](OUTPUT.md#campaign-identity).
 
-## Two-stage entry points
+## Change recipes
 
-- `study/simulate.py`: stdlib-only scheduling, accounting and resume.
-- `study/runtime.py`, `campaign.py`, `archive.py`: shared provenance, portable
-  integrity checks and complete-campaign packaging.
-- `app/geometry_quantities.cc`: production metadata exporter, available without tests.
-- `study/analyze.py` and the modules under `analysis/raw`, `analysis/compact`, `analysis/common`:
-  chunked ROOT-free offline validation, grouping, normalization and reports.
-- `tests/`: pure-Python fixtures and optional C++ reference parity.
+After every change in C++ or in the geometry, rebuild and run the [tests](VALIDATION.md#run-the-tests); `ctest -R NAME`
+below means only the tests with that name. Results made
+before cannot be mixed with new ones: start new campaigns.
 
-The older combined `legacy/study/combined/runner.py` and its PyROOT adapters remain a legacy
-comparison path. Use the [two-stage workflow](BACKGROUND_STUDY.md) for new campaigns.
+| To change | Edit | Then |
+|---|---|---|
+| a dimension of the module, camera or vessel | `common/DetectorGeometry.hh` | update [GEOMETRY.md](GEOMETRY.md); make the pictures again; `ctest -R v5` |
+| a lens element or the barrel | `common/LensPrescription.hh` | the same |
+| a material | the materials in `src/geometry/DetectorConstruction.cc`; the expected material in `study/source_matrix.py` | update the colours in `visuals/drawing.py`; make the pictures again; `ctest -R v5` |
+| a lens or window activity | copy a file in `config/study/scenarios/` | analyse again; **no new simulation** |
+| a fixed activity | `config/study/cygno-radioassay-v5.json`; the same value in `study/source_matrix.py` and, for copper and GEM cores, in `AnalyzeCompactCampaign.cpp`, which check it | update [SOURCES.md](SOURCES.md); make the pictures again; new campaign |
+| a source component | `src/geometry/DetectorConstruction.cc` (list of placements), `src/source/RadioactiveSourceSampler.cc` if the shape is new, the matrix, `study/source_matrix.py`, the analyzer | update SOURCES.md; `ctest -R v5`; `tests/test_v5.py` |
+| a layout | `BuildModuleLayout` in `common/DetectorGeometry.hh`, `LAYOUT_MODULE_COUNTS` in `study/source_matrix.py`, a new config | update GEOMETRY.md; `ctest -R layout`. Give it a new name. Modules cannot be rotated |
+| a shield | `common/ExternalGeometry.hh`, `src/geometry/DetectorConstruction.cc` | update [PHYSICS.md](../external/docs/PHYSICS.md); `ctest -R external` |
+| the hall flux or spectrum | copy a file in `external/config/`, with a new `id` | `tests/test_external.py`; new external campaign |
+| an analysis cut | section 5 and `fillEvent` in `analysis/common_c++/AnalyzeCompactCampaign.cpp`, and the same rule in `analysis/common/topology.py` or `spectra.py` | update [ANALYSIS.md](ANALYSIS.md); `tests/test_topology.py`, `tests/test_external.py`; analyse again |
+| the pictures or the materials page | `visuals/make_visuals.py`, `visuals/materials.py` | `python3 visuals/make_visuals.py --build BUILD` |
+| a documentation page | the page; each fact is written in one place only, other pages link to it | `python3 -m unittest discover -s tests -p test_docs.py` |
 
-## Output ownership and keys
-
-`StepRecord.hh` is independent of Geant4. `HitOutput::ExtractStep` is the only
-step extractor. The pure `CompactAccumulator.hh` owns group state and event-local
-track metadata. `CompactOutput.cc` books/fills Groups, GroupVolumes, Tracks and
-TrackGroups. The sensitive detector owns its accumulator; no state is shared
-between workers. EndOfEvent emits the last group and clears tracks. Repeated
-flushes are safe; subsequent runs reuse booking after ROOT row reset.
-
-`analysis/common/model.py` is the sole canonical Python Group/GroupVolume model.
-Raw preprocessing ports the historical state machine; compact preprocessing only
-validates/reconstructs its persisted result. Explicit TrackGroups supports a
-track contributing to multiple groups. Diagnostic IDs/times never drive spectra.
-
-All specialized C++ plotters and PlotSpectrum.C were audited: existing validation
-and CMake still use them, so they remain active references. Only the superseded
-combined Python workflow moved to `legacy/study/combined/`; its intentional
-regression tests still import it. No file was quarantined based on age alone.
+If you change the meaning of a model (geometry, materials or activities) and others already have results with it, give the
+new version a new name, as was done from v4 to v5.

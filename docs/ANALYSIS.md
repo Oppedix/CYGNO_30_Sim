@@ -1,75 +1,101 @@
-# Internal analysis and normalization
+# What the analysis computes
 
-**v5 (default).** `cygno-optics-v5` campaigns are analysed only by the native
-[`AnalyzeCompactCampaign`](../analysis/common_c++/README.md); the Python analysis
-stops with a message that says so. The matrix leaves 12 lens and window
-activities open, so `--scenario FILE` is **required**:
+How simulated energy deposits become a background spectrum. To compile and run the program, see
+the [analyzer guide](../analysis/common_c++/README.md). Internal and external campaigns are counted in
+the same way.
 
-```bash
-for s in measured optimistic; do
-  AnalyzeCompactCampaign "$CYGNO_RUNS/CAMPAIGN" "$CYGNO_ANALYSIS_RUNS/CAMPAIGN-$s" \
-    --scenario "$CYGNO_SRC/config/study/scenarios/$s.json"
-done
-```
+The result is the rate of **electron-like groups** in the gas, in counts per year and in counts per keV
+per year, after four cuts applied one after the other.
 
-Both outputs come from the same simulated events: the counts are identical and
-only the weights of the 12 open contributions change. The scenario name appears in
-the figure captions, in `summary.txt`, in `normalization-scenario.json` and as
-`NormalizationScenario` in `analysis.root`; the file itself is copied to
-`scenario.json`. The option is refused for older models and for external
-campaigns. v5 adds two reporting categories, `Windows` and `Lens Barrels`, and
-`Camera Lenses` sums the silica, PMMA and polycarbonate elements. See the
-[scenario values](STUDY_SOURCES.md#v5-activity-scenarios).
+## Groups
 
-**v4.** The model/matrix pair is `cygno-copper-cathode-v4` /
-`cygno-radioassay-v4` (22 material contributions), or the optional
-`cygno-radioassay-v4-gas-v1` (24 contributions). Analyze newly transported v4 campaigns
-in new output directories. Existing v3 transport cannot be relabeled or
-reweighted into v4. Model, matrix, geometry hashes, receipts, metadata and
-campaign fingerprints must agree. Earlier v4 matrices also fail the updated
-canonical assay checks; neither analyzer offers an independent activity override.
-Keep those campaigns intact and use their archived source for their original
-interpretation. This update requires fresh internal campaign directories.
+Geant4 gives many small steps. The simulation joins them into **groups**, following the
+method of Samuele's thesis:
 
-Python: `study/analyze.py`, using uproot/numpy/matplotlib. Native ROOT:
-[`AnalyzeCompactCampaign`](../analysis/common_c++/README.md), consuming a completed,
-unpacked compact campaign. Both preserve the source matrix and write
-`normalization-scenario.json` with the matching model/matrix identity.
+- Only steps of electrons, positrons and alpha particles in the drift gas are used.
+- Consecutive steps of one event stay in the same group while the process that created the particle
+  and the last nucleus stay the same. Steps of ionization electrons also continue the current
+  group; after the first of them, only ionization steps do. Any other step starts a new group.
+- A group never continues into the next event.
+- For each gas volume it touches, a group stores the total energy, and the position and time of its
+  **first** step.
 
-Both use the same operation order:
-`activity * quantity * 60 * 60 * 24 * 365 / actual_generated_primaries`.
-Bq/kg uses constructed component kg; **Bq/piece uses actual placement count**.
-Lens and Resistors are per piece. Lens U/Th/K activities are exactly
-<1.86e-5 / <9.338e-7 / (1.6775 ± 0.122)e-5 Bq/piece, from
-**`nEXO-1805.11142v2-table6.1-Heraeus-quartz`**. The measured mass of **1 kg per
-physical lens** is already included in those values (mass source:
-“Lens mass  measured from cygno team”). Never multiply by it again or
-use the Geant4 lens mass. Lens transport geometry remains unchanged.
-For planar 11×7, 308 actual lens placements enter normalization.
+The spectra use groups that end as e− or e+; alpha groups are counted but not plotted. The energy
+is the sum over the gas volumes of the group.
 
-The entire solid `Cathode` mass uses EFCu U/Th. There are no cathode-core or
-copper-skin source contributions. Scale each source before combining the seven material
-categories. Gas-enabled campaigns append separate `Gas C14` and `Gas Rn222`
-categories throughout tables, legends, stacks and totals, including all native
-ROOT topology cutflows and figures. Each uses total constructed sensitive-gas kg;
-no extra daughter multiplier or carbon-mass multiplier is applied. Gas rows have
-no historical Table 7.3 reference. [Gas assumptions](GAS_BACKGROUNDS.md) define
-the activity conversion and Rn stop-before-Pb210 policy. Analysis reads the
-saved scenario automatically; there is no analysis gas flag. `Cathodes = Cathode`, `GEMs = GEMsPolyimide + GEMsCopper`,
-`Field Cage = RingSupports + RingStrips`.
+A group is **not** a track, an interaction or a decay. One decay often gives several groups, so the rates are
+**groups per year, not decays or gammas per year**. The stored nucleus is the last one that Geant4
+followed, which need not be the parent.
 
-Existing grouping, event/EOF boundaries, first-position fiducialization, exact
-energy windows, 365-day year, flow bins, topology cuts and group-Poisson errors
-are retained. Systematic assay/geometry uncertainties are not propagated.
-The provenance source matrix is copied into Python reports/manifests and
-embedded verbatim in native ROOT output, including physical-lens metadata.
+## Cuts
 
-[Workflow commands](../internal/README.md), [source specification](STUDY_SOURCES.md),
-[Python analysis architecture](../analysis/README.md), and
-[validation](TWO_STAGE_VALIDATION.md) give operating details. Optional historical
-ROOT reference programs still accept explicit unit-paired normalization files;
-that interface and historical unversioned-input rules are archived in
-[the pre-v4 reference](history/ANALYSIS-pre-v4.md).
-External campaigns go through this same analysis, with
-[their own flux normalization](../external/docs/OUTPUT.md) instead of internal
-activity weights.
+| # | Name in the files | A group passes if |
+|---|---|---|
+| 1 | `no_cut` | always |
+| 2 | `fiducial_20mm` | its first position is at least 20 mm inside its gas volume, in X, Y and Z |
+| 3 | `fiducial_20mm_single_volume` | also, it leaves energy in exactly one gas volume |
+| 4 | `fiducial_20mm_single_volume_prompt_single_site` | also, no other e−/e+ group of the same event is near in time and far in space: within **1 ns** and more than **10 mm** away |
+
+- Cuts 1 and 2 are those of the thesis (Figures 7.5 and 7.6). Cuts 3 and 4 are ours.
+- For cut 2 only the first position in the first gas volume counts. Exactly 20 mm passes.
+- For cut 4 the other group may be anywhere in the gas, inside or outside the fiducial volume. Exactly
+  10 mm passes. Different events are never compared.
+- Cut 4 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
+
+**Limits of cuts 3 and 4.** 1 ns and 10 mm are assumptions for a feasibility study, not the
+resolution of the detector. Two separate deposits that end up in the same group and the same gas volume
+cannot be told apart. A real electron from a solar neutrino may also cross two volumes, so both
+cuts must be tested on the signal too.
+
+## Energy windows and histograms
+
+Counts are kept exactly, before any binning, in these windows:
+
+| Name | Energy E |
+|---|---|
+| `all` | everything |
+| `gt10` | E > 10 keV |
+| `gt10_le400` | 10 < E ≤ 400 keV |
+| `in_range` | 0 ≤ E < 2000 keV |
+| `underflow`, `overflow` | E < 0, E ≥ 2000 keV |
+
+The histograms have 900 bins from 0 to 2000 keV. For a rate in one of these windows, read the
+window; do not sum the bins.
+
+## From counts to a rate
+
+- **Internal**: counts × activity × quantity × 31,536,000 / simulated decays, for each contribution
+  ([details](SOURCES.md#normalization)). The lens and window activities come from a
+  [scenario](SOURCES.md#scenarios).
+- **External**: counts × (particles per second on the sphere) × 31,536,000 / simulated particles
+  ([details](../external/docs/PHYSICS.md#source-sphere-and-exposure-time)).
+
+Contributions are summed after scaling. They have different scales, so sum rates, not counts, and compute
+efficiencies from rates. The error of a rate is √counts × scale. It does **not** include the
+uncertainties of activities, flux or geometry, and it treats groups of one decay as independent,
+which they are not.
+
+## Categories in the plots
+
+| Category | Components |
+|---|---|
+| Camera Lenses | LensSilica, LensPMMA, LensPC |
+| Vessel | Vessel |
+| Camera Sensors | Sensors |
+| Cathodes | Cathode |
+| Resistors | Resistors |
+| GEMs | GEMsPolyimide (the PMMA cores), GEMsCopper |
+| Field Cage | RingSupports, RingStrips |
+| Windows | Windows |
+| Lens Barrels | LensBarrel |
+| Gas C14, Gas Rn222 | Gas, only with `--gas-bkg yes` |
+
+An external campaign has one category, `External gamma` or `External neutron`.
+
+## Not included
+
+Energy resolution, quenching, diffusion, light collection, trigger, reconstruction and efficiency. The energy is the
+one deposited in the gas. Nuclear recoils do not enter the groups at all.
+
+The program compares nothing with the published tables of the thesis, and those tables have open
+questions of their own ([known issues](KNOWN_ISSUES.md#comparison-with-the-thesis)).

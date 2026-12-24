@@ -1,144 +1,110 @@
-# LNGS sources, shields and open physical assumptions
+# Physics of the external simulation
 
-References inspected on 2026-10-22. Provided configurations are reproducible
-**scenarios**, not a newly measured background model. Flux, its angular convention,
-energy support and spectral shape are separate inputs; each must be justified.
+What the hall gammas and neutrons are, where they start, which shield they cross
+and how a number of simulated particles becomes an exposure time. How to run it
+is in the [external guide](../README.md).
 
-## Hall and gamma reference
+## Source sphere and exposure time
 
-For a **Hall C CYGNO-30 feasibility study**, the recent Hall C measurement is the
-appropriate integral reference: [Luzzi et al., PRD 114 (2026), DOI rm39-mmyk](https://doi.org/10.1103/rm39-mmyk),
-[full manuscript v3](https://arxiv.org/html/2605.09835v3). It reports
-0.46 ± 0.06 ± 0.03 cm⁻²s⁻¹ in 57–2800 keV. Section V.B uses uniform surface
-positions and inward cosine directions; Eq. 8 divides by the full source sphere
-area. Therefore use `inward_current`, with **no additional factor 1/4**.
-The hall has spatial/radon-dependent variations; this is not a site-independent constant.
+Each event is one gamma or neutron. It starts at a random point of an **imaginary
+sphere** centred on the detector, uniform over the surface, and flies inward with a
+cosine law: p(μ) = 2μ, where μ is the cosine of the angle to the inward normal. This is
+exactly how an isotropic field crosses a closed surface. Nothing is aimed at the
+detector, and particles that miss it stay in the count.
 
-The [collaboration's preliminary CYGNO-30 Hall C concept](https://agenda.infn.it/event/41250/contributions/230475/attachments/118947/172261/Baracchini_CYGNO_LNGS_SC_April_2024_closed.pdf)
-provides a rationale for a Hall C scenario. It does **not** confirm the installation
-point of this simulated 11×7 detector. CYGNO-04 Hall F plans must not be confused
-with the CYGNO-30 concept. No authoritative hall/position is encoded in the
-current repository; a confirmed installation point and local spectrum remain a
-production gate. If the intended site is Hall F, neither Hall C integral is a
-validated Hall F normalization.
+With sphere radius R, area S = 4πR² and flux Φ, the number of particles per second is
 
-[Malczewski, Kisiel and Dorda, published July 2012 / issue 2013](https://doi.org/10.1007/s10967-012-1990-9)
-reports multiple LNGS locations and a laboratory mean near 0.25 cm⁻²s⁻¹, over a
-different energy band and with a different efficiency treatment. It is not a
-replacement Hall C spectrum. The recent paper explains these method differences.
-The old approximate 0.56 value is retained only as historical context, never
-silently converted into the new integral or treated as a normalized probability.
+- Φ × S if the flux is an **inward current** (the gamma config);
+- Φ × S / 4 if it is a **scalar flux** (the neutron config).
 
-`hall-c-gamma-2026-proxy.json` combines the recent **integral** with the numerical
-shape in CYGNO-MC `CYGNOtest_surface_gamma.mac`, cropped to [0.057,2.8] MeV.
-This is an explicit **shape proxy**, not the 2026 unfolded spectrum. No tabulated
-2026 full continuum was supplied by the sources inspected. Obtain it from the
-measurement authors, with its response/unfolding and position convention, before
-claiming a 2026-spectrum prediction. Published line fluxes alone cannot reconstruct
-that continuum. Flux uncertainties are provenance, not propagated by the report.
+N simulated particles are therefore N / rate seconds of exposure. For the gamma flux
+Φ = 0.46 cm⁻² s⁻¹ and `cygno-11x7-v1`:
+
+| Shield | R [mm] | S [cm²] | Gammas per second | Exposure of 10⁹ gammas |
+|---|---|---|---|---|
+| water tank | 7103.57 | 6.341 × 10⁶ | 2.917 × 10⁶ | 342.8 s |
+| copper box, or none | 4672.48 | 2.743 × 10⁶ | 1.262 × 10⁶ | 792.4 s |
+
+The radius encloses the whole shield plus 100 mm; without shield it is the copper-box
+radius, so the two see the same flux. Between the sphere and the shield there is only
+air. The analyzer reads the radius from the campaign.
+
+## Gamma spectrum and flux
+
+- **Flux**: 0.46 ± 0.06 ± 0.03 cm⁻² s⁻¹ in 57–2800 keV, measured in Hall C
+  ([Luzzi et al., PRD 114 (2026)](https://doi.org/10.1103/rm39-mmyk),
+  [manuscript](https://arxiv.org/html/2605.09835v3)). Its Eq. 8 divides by the full
+  sphere area with inward cosine directions, so it is an inward current: **no extra
+  factor 1/4**. The uncertainty is not propagated by our analysis.
+- **Shape**: an older one, from `CYGNOtest_surface_gamma.mac` of
+  [CYGNO-MC](https://github.com/CYGNUS-RD/CYGNO-MC/tree/3a7f8c088b90503a84af9d70febf1de1ee1471c2),
+  cut to the same energy range. The 2026 paper does not tabulate its continuum. Ask its
+  authors for it before you claim a prediction with the 2026 spectrum. The line fluxes
+  alone cannot replace it.
+- We read the old points as bins with constant density, each point being the upper edge,
+  and integrate over the bin width. The original points and their checksum are in
+  [`historical-gps-spectra.json`](../config/historical-gps-spectra.json).
+
+Do not use these inputs as if they were general:
+
+- The flux depends on the position in the hall and on radon.
+- Hall C comes from a [preliminary CYGNO-30 concept](https://agenda.infn.it/event/41250/contributions/230475/attachments/118947/172261/Baracchini_CYGNO_LNGS_SC_April_2024_closed.pdf).
+  The real position is **not confirmed**. Neither flux is valid for Hall F (the CYGNO-04 site).
+- [Malczewski et al. (2013)](https://doi.org/10.1007/s10967-012-1990-9) give about
+  0.25 cm⁻² s⁻¹ as a laboratory mean, in another energy band and with another
+  efficiency treatment. The older value 0.56 is history only.
+- `CYGNO_surface_gamma_50Water5Cu_inputdist50Water.mac` of CYGNO-MC starts **after** 50 cm
+  of water. With our shield it would count the attenuation twice, so we do not use it.
 
 ## Neutrons
 
-[Wulandari et al. (2004)](https://doi.org/10.1016/j.astropartphys.2004.07.005),
-[full paper](https://arxiv.org/pdf/hep-ex/0312050), Table 8 gives Hall C dry
-radiogenic bin integrals 0.24, 0.93, 0.91, 0.15, 0.03 in units 10⁻⁶ n/cm²/s,
-with boundaries 0, 5×10⁻⁸, 10⁻³, 2.5, 5, 10 MeV. Their sum is 2.26×10⁻⁶.
-These are **integrated bins**, not differential heights. The example uses their
-relative integrals and assumes constant density inside each broad bin. This
-poorly resolves thermal/epithermal/fast shapes, which matter for Cu capture.
-The calculation includes hall scattering and humidity dependence; it is not a
-measured Hall F spectrum or a cosmic-muon neutron model.
+The config uses the Hall C "dry" values of
+[Wulandari et al. (2004)](https://doi.org/10.1016/j.astropartphys.2004.07.005)
+([text](https://arxiv.org/pdf/hep-ex/0312050), Table 8), for neutrons from
+radioactivity in the rock:
 
-The tally's scalar-versus-surface-current convention is not established by the
-paper text inspected. The example **provisionally assumes scalar flux**, giving
-an inward current Φ/4. Treat a factor-four convention check as open; change the
-explicit `flux_convention` in a separately named configuration only with evidence.
-The old CYGNO-MC neutron macro extends to 2 GeV with ambiguous differential
-weights and a FIXME on normalization. It is inspected and recorded as historical
-provenance, but is not relabeled as the Wulandari radiogenic distribution.
-Muon-induced neutrons and any independently measured fast tail require a
-separate source configuration, not an extra normalization on these same bins.
+| Energy up to [MeV] | 5×10⁻⁸ | 10⁻³ | 2.5 | 5 | 10 | sum |
+|---|---|---|---|---|---|---|
+| Flux [10⁻⁶ cm⁻² s⁻¹] | 0.24 | 0.93 | 0.91 | 0.15 | 0.03 | 2.26 |
 
-## Collaboration code and CAD inspected
+- These are totals per bin. We take a constant density inside each wide bin, which
+  describes thermal neutrons and their capture in copper poorly.
+- The paper does not say if the flux is scalar or a surface current. We assume
+  **scalar**. If this is wrong, the rate changes by a **factor 4**.
+- Neutrons made by muons are not included and need their own config. The old CYGNO-MC
+  neutron macro reaches 2 GeV with unclear units, so we do not use it.
+- **We do not run neutrons with the water tank.** About 2 m of water should slow down
+  and capture nearly all of them, so a direct simulation would give no hits. This is an
+  expectation, not a result. An estimate needs biasing or a simulation in stages. The
+  copper box does not slow neutrons down.
+- Nuclear recoils are in raw output but not in compact output, so they are not in any
+  analysed spectrum. Only electrons, for example from capture gammas, are counted.
 
-- [CYGNO-MC at 3a7f8c088b90503a84af9d70febf1de1ee1471c2](https://github.com/CYGNUS-RD/CYGNO-MC/tree/3a7f8c088b90503a84af9d70febf1de1ee1471c2):
-  `CYGNODetectorConstruction.cc` constructs four nested material boxes with an
-  inner air cavity, GPS generates primaries, `CYGNODetectorLNGS.cc` describes a
-  historical Hall B/rock model without concrete by default. The constructor
-  explicitly warns that laboratory translations are WIP and advises NoCave.
-  No cave model is imported or certified here.
-- Both `CYGNOtest_surface_*.mac` files use GPS `User` energy histograms, surface
-  spheres, global `iso` directions and a normalization FIXME. The new source uses
-  local inward **cosine** incidence, not these historical angular settings.
-- `CYGNO_surface_gamma_50Water5Cu_inputdist50Water.mac` reads
-  `input_distribution/E_after_50cmWater_MeV.txt`, already downstream of 50 cm
-  water, and also has a derived angular distribution. It is deliberately excluded
-  from an unattenuated environmental source transported through our own water
-  tank or copper. Using it here would conflate source boundaries and
-  double-count attenuation.
-- `config_lngs.py` / `submit_jobs_lngs.py` are Python-2/PBS-era workflows with
-  hard-coded software/storage paths and destructive scratch cleanup. Their
-  isolation/seed/log ideas are retained through the existing modern runtime;
-  those scripts are not copied into production.
-- [geometry at dbf18a370568b5e12d8562950c4a4276d819e949](https://github.com/CYGNUS-RD/geometry/tree/dbf18a370568b5e12d8562950c4a4276d819e949):
-  inspected all shield STL meshes in `cygno_04_v2` and `cygno_04_v3`. v2 has the
-  combined `shield_Cu` and split `shield0..3_Cu`, a camera shield, PE and water;
-  v3 has `InnerShieldCu`/`OuterShieldCu`. Their mesh bounds and facet counts were
-  checked, not just filenames. They are translated, detector-specific mechanical
-  assemblies, not four universal 5-cm shells. None is substituted for our detector.
+## Physics list
 
-Numerical historical spectrum points, upstream revision, file paths and SHA256
-are saved in `external/config/historical-gps-spectra.json`. Conversion of the
-historical gamma heights treats the `User` points as upper-edge bins with
-constant density and integrates the clipped widths before normalization. This
-interpretation is explicit because the upstream weights are not certified fluxes.
-
-## Neutron transport and detector response
-
-Internal keeps `QGSP_BIC_EMZ` and its inherited Z>2 recoil-stopping/decay policy.
-That policy cannot describe fluorine/carbon recoil transport. External uses
-`QGSP_BIC_HP_EMZ`, including HP elastic/inelastic/capture/fission below its
-high-precision range, with matching G4NDL; RDM is present once. The external
-tracking callback does not stop heavy ions. Raw output keeps every gas step of
-every species. Compact output and both analyses keep only e-, e+ and alpha steps
-(the internal grouping), so **neutron-induced nuclear-recoil deposits are not in
-compact output or in the analysed spectra**; only e-/e+ groups, for example from
-capture gammas, are counted ([output](OUTPUT.md#what-a-group-is)).
-
-Geant4 11 reference-list behavior and datasets must be requalified on each target
-environment. HP isotope-file fallback messages (observed for Ar in air) remain
-visible in logs; they are not replaced by an invented local cross section.
-This implementation does not validate thermal bound-atom scattering, recoil
-production thresholds, gas ionization/scintillation yields, quenching, capture
-cascades, delayed activation, optical efficiency or NR discrimination. It reports
-**deposited energy**, never keVee or a calibrated observed nuclear-recoil rate.
+`QGSP_BIC_HP_EMZ` plus radioactive decay. It includes high-precision neutron transport
+(needs the G4NDL data) and does not stop recoil nuclei, unlike the
+[internal mode](../../docs/SOURCES.md#decay-settings). Not checked: thermal neutron
+scattering on bound atoms, recoil production thresholds, capture cascades, delayed
+activation. Geant4 warns that some isotopes, such as Ar in air, use substitute data.
 
 ## Shields
 
-The default shield is a water tank with the XENON1T/XENONnT tank envelope
-([arXiv:1708.07051](https://arxiv.org/abs/1708.07051)): a `G4_WATER` cylinder,
-9.6 m diameter and 10.2 m high, centred on the detector with a vertical (y)
-axis. The detector sits in an air cavity cut out of the water; for
-`cygno-11x7-v1` the water is 2.27 m thick above and below, 2.0 m at the sides,
-3.65 m in front and behind, and at least 1.78 m at the cavity's vertical edges.
-The option `copper20` is a requested ideal closed 20 cm copper box around the
-same cavity. Dimensions, the source sphere and per-layout numbers are in
-[external shields](../../docs/EXTERNAL_SHIELDING.md).
+The dimensions are in [`common/ExternalGeometry.hh`](../../common/ExternalGeometry.hh).
+Pictures: [visuals/external.md](../../visuals/external.md).
 
-Both shields are ideal envelopes, not mechanical engineering designs: no housing
-wall around the cavity, no steel tank wall, floor, roof or supports, no
-penetrations or seams. Neither adds radioactivity: there is no water, steel or
-copper-shield assay, and no radon in the cavity air. There is no muon veto, no
-muon or muon-induced neutron source, and no variance reduction or biasing: every
-primary is transported with unit weight from the source sphere. The existing
-5 mm vessel remains a separate common detector component with its known
-closed-wall/optics assumptions.
+The **cavity** is a box of air around the vessel and the cameras, 10 mm larger than them
+on each side: half-size 2790 × 2832 × 1465.66 mm for `cygno-11x7-v1`.
 
-**Gammas** are the intended use of the water tank. **Neutrons are not run with
-the water tank.** The expectation, not a simulated result, is that about 2 m of
-water moderates and captures the rock radiogenic neutrons (up to 10 MeV in the
-supplied spectrum), so unbiased brute-force transport would give essentially no
-detector hits for any affordable number of primaries. A meaningful water-tank
-neutron estimate would need biasing or a staged calculation, which is out of
-scope. The neutron config remains for HP transport qualification and for
-`copper20`/`none` studies; the copper box is not a neutron moderator.
+- **Water tank**: the size of the XENONnT tank ([arXiv:1708.07051](https://arxiv.org/abs/1708.07051)),
+  a `G4_WATER` cylinder 9.6 m across and 10.2 m high, with a vertical axis (Y).
+  Water around the cavity: 2.27 m above and below, 2.01 m at the sides, 3.33 m in front
+  and behind, and at least **1.65 m** at the four vertical edges.
+- **Copper box**: four closed `G4_Cu` shells of 5 cm around the same cavity, 20 cm in all;
+  outer half-size 2990 × 3032 × 1665.66 mm.
+- `legacy-25x3` is 12.6 m long and does not fit in the tank; the program refuses it.
+
+**Not modelled**: the wall between cavity and water, the steel tank, floor, roof, supports,
+cable openings, the hall and the rock; a muon veto, muons and what they produce;
+radioactivity of water, steel or copper box, and radon in the cavity. Every particle has
+weight 1 (no biasing).

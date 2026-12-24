@@ -74,13 +74,17 @@ class V5SpecificationTests(unittest.TestCase):
                 self.assertFalse((root/'report').exists())
 
     def test_documented_sources(self):
-        doc=(rt.REPO/'docs/STUDY_SOURCES.md').read_text()
+        doc=(rt.REPO/'docs/SOURCES.md').read_text()
         for row in read_matrix(STUDY/'cygno-radioassay-v5.json')['contributions']:
             self.assertIn('| '+row['component']+' |',doc)
+            if 'activity' in row:
+                line=next(l for l in doc.splitlines() if l.startswith('| '+row['component']+' |'))
+                cell=line.split('|')[4+ISOTOPES.index(row['chain_start']['name'])]
+                self.assertEqual(float(cell.replace('<','')),row['activity'],row['id'])
         self.assertIn('**33 material',doc)
         self.assertIn('**35 contributions**',doc)
         self.assertEqual(read_matrix(STUDY/'cygno-radioassay-v5.json')['provenance']['copper_assumption'],COPPER_ASSUMPTION)
-        for name in ('README.md','internal/README.md','docs/STUDY_SOURCES.md','docs/KNOWN_ISSUES.md'):
+        for name in ('README.md','internal/README.md','docs/SOURCES.md','docs/KNOWN_ISSUES.md'):
             self.assertIn(COPPER_ASSUMPTION,(rt.REPO/name).read_text(),name)
 
 

@@ -23,7 +23,7 @@ Left: our pictures, which follow straight lines through the geometry with the sa
 
 ## Look at it yourself
 
-Both commands need the [Geant4 environment](../docs/SETUP.md) and a build (`BUILD`) configured with `-DWITH_GEANT4_UIVIS=ON`.
+Both commands need the Geant4 environment and a build (`BUILD`) with the [viewer](../docs/SETUP.md#interactive-viewer).
 
 Turn, zoom and hide parts in a window (use `external` instead of `internal` for the water tank):
 
@@ -31,7 +31,7 @@ Turn, zoom and hide parts in a window (use `external` instead of `internal` for 
 visuals/view.sh BUILD internal
 ```
 
-Make all pictures and the materials page again (about one minute, needs matplotlib):
+Make all pictures and the materials page again (about one minute). This build also needs the [tests](../docs/VALIDATION.md#run-the-tests) (`-DBUILD_TESTING=ON`), and the [Python packages](../docs/SETUP.md#python-packages) must be active:
 
 ```bash
 python3 visuals/make_visuals.py --build BUILD

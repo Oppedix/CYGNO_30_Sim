@@ -1,1 +1,0 @@
-../../docs/STUDY_SOURCES.md

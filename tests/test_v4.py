@@ -97,7 +97,8 @@ class V4SpecificationTests(unittest.TestCase):
             bad=copy.deepcopy(matrix)
             next(r for r in bad['contributions'] if r['id']=='GEMsPolyimide_'+isotope)['activity']=value
             with self.assertRaisesRegex(ValueError,'activity'):validate_matrix(bad)
-        doc=(rt.REPO/'docs/STUDY_SOURCES.md').read_text()
+        # V4.md holds what only v4 has (the lens and the totals), SOURCES.md the activities shared with v5.
+        doc=(rt.REPO/'docs/SOURCES.md').read_text()+(rt.REPO/'docs/V4.md').read_text()
         for component in {r['component'] for r in rows.values()}:
             self.assertIn('| '+component+' |',doc)
         self.assertIn('**22 material',doc)

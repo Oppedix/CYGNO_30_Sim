@@ -2,7 +2,7 @@
 
 [Pictures](README.md) · **Detector** · [Lens](lens.md) · [External](external.md) · [Materials](materials.md)
 
-Colours show materials and are the same in every picture. Dimensions and formulas: [geometry](../docs/SINGLE_MODULE_GEOMETRY.md).
+Colours show materials and are the same in every picture. Dimensions and formulas: [geometry](../docs/GEOMETRY.md).
 
 ## The whole detector
 

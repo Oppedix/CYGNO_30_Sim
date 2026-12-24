@@ -1,4 +1,4 @@
-# Known failure reproduced on the pre-refactor executable; see validation/README.md.
+# Known failure reproduced on the pre-refactor executable; see docs/KNOWN_ISSUES.md.
 # Bi-212 exercises daughters, stopping and the activity window.
 /run/verbose 0
 /event/verbose 0

@@ -1,134 +1,114 @@
-# Simulation storage contract
+# Output files
 
-Select `--output-mode raw|compact|both` on `study/simulate.py` or `rdecay01`.
-Raw remains the default/reference/debugging product. Compact is recommended for
-large production after same-transport parity validation. Both writes the two
-representations from the **same transport**, in one worker ROOT file.
-No output code calls an RNG. Physics, sampling, seeds and decay policy are unchanged.
+What a campaign directory contains and what is inside the ROOT files. Internal and external
+simulations write the same trees. To get rates, use the [analyzer](../analysis/common_c++/README.md);
+you need this page only to read the ROOT files yourself.
 
-Gas selection is a campaign/matrix identity, not a new ROOT storage schema.
-With `--gas-bkg yes`, the existing job paths `jobs/Gas_C14/` and
-`jobs/Gas_Rn222/` use the same raw/compact/both contracts. Config records
-`gas_bkg=yes`; the expanded matrix stores activities, chain controls and
-published provenance. Material-only campaigns retain their original config shape.
-See [gas assumptions and compatibility](GAS_BACKGROUNDS.md).
+## Output modes
 
-## Common metadata
-
-Every worker file retains the unchanged one-row scientific `RunMetadata` tree:
-`GeometryHash`, `Layout`, `DetectorModel`, `SourcePolicy` (strings).
-`RunAccounting` retains five int32 fields: `RunID`, `RequestedEvents`,
-`GeneratedPrimaries`, `ProcessedEvents`, `AbortedEvents`. Successful campaign
-accounting requires run ID 0, requested=generated=processed, aborted=0.
-
-The separate one-row `OutputMetadata` TTree contains:
-
-| Field | Type | Schema 1 value |
+| `--output-mode` | Written | Use |
 |---|---|---|
-| OutputFormat | string | raw, compact, or both |
-| OutputSchemaVersion | int32 | 1 |
-| TimingDefinition | string | pre-step global time / ns; Geant4 event-relative, not inter-event time |
-| CompactProcessingVersion | string | event-boundaries-and-eof-v2 |
+| `raw` | every step in the drift gas | detailed studies and debugging; large files. The default of the internal runner |
+| `compact` | [groups](ANALYSIS.md#groups) with their energy, first position and time | **production**; needed by the analyzer |
+| `both` | both, from the same events | to check compact against raw |
 
-Missing OutputMetadata explicitly means legacy schema-0 **raw only**, requiring
-the historical 12-column schema and no compact trees. Missing metadata never
-implies compact format. Unsupported versions, malformed metadata, extra/missing
-columns or disagreement with the campaign are rejected.
+The mode does not change the simulated physics or the random numbers.
 
-## Raw Hits
+## Campaign directory
 
-Every sensitive-gas step is written, with no energy or particle filter.
+Internal:
 
-| Fields | Type | Meaning |
-|---|---|---|
-| EventNumber | int32 | Run/worker-local event ID |
-| ParticleID | int32 | Event-local track ID, not PDG code |
-| ParticleTag | int32 | e-:0, e+:1, gamma:2, alpha:3, otherwise -1 |
-| ParentID | int32 | Parent track, which need not enter sensitive gas |
-| ParticleName | string | Geant4 particle name |
-| x_hits, y_hits, z_hits | float64 | Pre-step WORLD coordinates in mm |
-| EnergyDeposit | float64 | Step deposit in MeV, including zero |
-| VolumeNumber | int32 | Sensitive-gas copy in the selected layout |
-| Nucleus | string | Most recently tracked ion, not guaranteed ancestry |
-| ProcessType | string | Track creator process, not current step process |
-| GlobalTime_ns | float64 | Pre-step global time explicitly divided by ns |
-
-GlobalTime_ns is the only extension to raw rows. Legacy files without it remain
-analyzable: canonical times are `None`, never invented zeros. All other fields
-retain their former extraction and units. The last-ion label remains intentionally
-unreset across events, following existing TrackingAction semantics.
-
-## Compact trees
-
-Compact output has **no Hits tree**. Both output contains Hits and these tables.
-All IDs/counts are int32 with event-local GroupIndex; all energies, coordinates
-and times are float64. Strings are ROOT string leaves as in raw output.
-
-| Tree | Fields |
-|---|---|
-| Groups | EventNumber, GroupIndex, ParticleName, Nucleus, ProcessType, StepCount, TrackCount, VolumeCount |
-| GroupVolumes | EventNumber, GroupIndex, VolumeOrder, VolumeNumber, EnergyDeposit, x_first, y_first, z_first, FirstHitTime_ns |
-| Tracks | EventNumber, ParticleID, ParticleTag, ParentID, ParticleName, Nucleus, ProcessType, GroupIndex |
-| TrackGroups | EventNumber, ParticleID, GroupIndex |
-
-Groups are written in historical order with zero-based GroupIndex reset per event.
-StepCount counts admitted e-/e+/alpha steps; TrackCount counts distinct contributing
-tracks. GroupVolumes has one row per group/gas copy, in consecutive zero-based
-VolumeOrder. Energy adds exactly the same steps in exactly the same order as raw
-preprocessing. First position and FirstHitTime_ns belong to the **same first step**,
-even if it deposits zero energy. They are not energy-weighted or minimum-time values.
-
-Tracks has one row per event-local track entering sensitive gas (including ignored
-particles), sorted by ID within each event. Labels are from its first sensitive
-step; in particular, Nucleus is diagnostic last-ion context, not reconstructed ancestry.
-GroupIndex is -1 for no historical group, the index for one group, or -2 for multiple
-groups. TrackGroups records every membership, sorted by track then group.
-
-The historical state machine is not a track partition. A resumed non-ionization
-track following an ionization continuation can enter another group. The explicit
-relationship avoids silently selecting just one group and is tested by replay.
-ParentID need not refer to a stored track. Keys must always include EventNumber.
-Compact readers reject duplicate/orphan keys, invalid order or identities, incorrect
-counts and inconsistent sentinels before exposing an event to analysis.
-
-## Lifetime and timing
-
-SensitiveDetector constructs one StepRecord from G4Step and feeds enabled sinks.
-The compact state machine holds the current group plus per-event track provenance
-and membership. It emits finished groups immediately, flushes the final group in
-EndOfEvent, writes tracks, then clears event bookkeeping. No run-sized step buffer
-is kept. RunAction writes/closes all trees after the event lifecycle completes.
-The Python compact reader uses bounded chunks and one event of reconstructed data.
-
-`GlobalTime_ns` and `FirstHitTime_ns` describe time **within a Geant4 event**. They
-permit future intra-event timing/coincidence studies. They do not provide an
-absolute relation between independently simulated primary events. The canonical
-Samuele analysis never reads them for selection, energy, normalization or tables.
-
-## Validation and storage measurement
-
-```sh
-python -m analysis.compact.parity --input both.root --geometry geometry.json
-python validation/compact_transport.py --build "$CYGNO_BUILD" \
-  --output "$CYGNO_RUNS/compact-check-NEW" --primaries 30
-python -m analysis.compact.benchmark --raw raw.root --compact compact.root
+```text
+campaign.json            status and identity of the campaign
+config.json              layout, model, number of decays, seed
+matrix.json              contributions and activities
+geometry.json            gas positions and sizes, geometry checksum
+quantities.tsv           mass, pieces and volume of each component
+source/                  copy of the code that was used
+probes/                  logs of the environment test and of the preflight
+jobs/<contribution>/
+  manifest.json          status, and which attempt is the good one
+  attempt-0001/
+    run.mac              the exact macro
+    simulation.log       the Geant4 output
+    manifest.json        checksums of the files
+    outfiles_V2/compact.root      (compact_t0.root with a multithreaded Geant4)
 ```
 
-The small integration defaults to the current RingSupports_K40 matrix contribution
-(the unreported GEM-core K source is omitted from the combined default);
-`--contribution GEMsPolyimide_U238` selects the chain on a validated environment.
-It compares raw-only against both-mode raw rows and accounting, then checks both
-representations and standalone compact spectra. Benchmark bytes are separately
-measured files, not estimated per-tree compressed bytes. Compression ratio is a
-storage diagnostic, never a scientific acceptance criterion. No ROOT fixture is
-committed. Full campaign preflight requirements remain in force.
+An external campaign has one job, so `attempt-0001/` is directly in the campaign and there is no
+`matrix.json`.
 
-## External mode
+`campaign.json` has a `status`. Internal: `preflight`, `preflight_failed`, `incomplete` or `complete`;
+external: `running`, `interrupted`, `failed` or `complete`. Only `complete` campaigns can be analysed. A ROOT file alone does not prove that
+its job worked; the status does.
 
-External campaigns use this same contract: same raw and compact trees, same
-grouping and `CompactProcessingVersion` `event-boundaries-and-eof-v2`. They
-differ only in `RunMetadata.SourcePolicy` (`environmental-surface-v1`), the
-physics list and an extra one-row `SimulationMetadata` tree. Their analysis is
-the internal analysis with a flux normalization; see
-[external OUTPUT](../external/docs/OUTPUT.md). External files written with the
-retired `external-track-volumes-v1` convention are refused by every reader.
+## Campaign identity
+
+A campaign stores the checksums of the code, the two executables, the Geant4 version and datasets, the
+config and the matrix. When you resume, all of them must be the same, so that no result mixes two versions.
+
+This includes **every file of the checkout**: a commit, an edited documentation page or a new file
+that Git does not ignore is enough to refuse a resume. So keep outputs outside the checkout, and do not update it during a
+campaign. If it happened, restore the old state (for example with `git switch --detach <commit>`, or a
+second checkout) or start a new campaign. The commit is in `campaign.json`.
+
+## Trees
+
+All energies are in MeV, positions in mm (detector coordinates) and times in ns. Every key must include
+`EventNumber`.
+
+**In all modes**, one row each:
+
+| Tree | Content |
+|---|---|
+| `RunMetadata` | `Layout`, `DetectorModel`, `GeometryHash`, `SourcePolicy` (`uniform-volume-v1` internal, `environmental-surface-v1` external) |
+| `RunAccounting` | `RunID`, `RequestedEvents`, `GeneratedPrimaries`, `ProcessedEvents`, `AbortedEvents`. Normalize with `GeneratedPrimaries` |
+| `OutputMetadata` | `OutputFormat`, `OutputSchemaVersion` (1), `TimingDefinition`, `CompactProcessingVersion` |
+| `SimulationMetadata` | external only: `Mode`, `Shielding`, `PhysicsList`, `SourceHash`, `ExternalGeometryHash`, `SourceRadius_mm` |
+
+**`raw`**: tree `Hits`, one row per step in the drift gas, also for steps without energy.
+
+| Column | Meaning |
+|---|---|
+| `EventNumber` | event in this file |
+| `ParticleID`, `ParentID` | Geant4 track number, and that of its parent |
+| `ParticleName`, `ParticleTag` | name; 0 e−, 1 e+, 2 gamma, 3 alpha, −1 others |
+| `x_hits`, `y_hits`, `z_hits`, `GlobalTime_ns` | at the start of the step |
+| `EnergyDeposit` | energy left in this step |
+| `VolumeNumber` | [drift volume](GEOMETRY.md#names-and-copy-numbers) |
+| `ProcessType` | the process that **created** the track, not that of the step |
+| `Nucleus` | the last nucleus that Geant4 followed; not always the parent |
+
+**`compact`**: four trees.
+
+| Tree | One row per | Columns |
+|---|---|---|
+| `Groups` | group | `EventNumber`, `GroupIndex`, `ParticleName`, `Nucleus`, `ProcessType`, `StepCount`, `TrackCount`, `VolumeCount` |
+| `GroupVolumes` | drift volume of a group | `EventNumber`, `GroupIndex`, `VolumeOrder`, `VolumeNumber`, `EnergyDeposit`, `x_first`, `y_first`, `z_first`, `FirstHitTime_ns` |
+| `Tracks` | track that entered the gas | `EventNumber`, `ParticleID`, `ParticleTag`, `ParentID`, `ParticleName`, `Nucleus`, `ProcessType`, `GroupIndex` |
+| `TrackGroups` | track in a group | `EventNumber`, `ParticleID`, `GroupIndex` |
+
+- `GroupIndex` starts from 0 in every event. In `Tracks` it is −1 for a track in no group and −2 for a
+  track in several groups; `TrackGroups` then lists them all.
+- `x_first`, `y_first`, `z_first` and `FirstHitTime_ns` belong to the first step of the group in that volume, even if
+  it left no energy. They are not averages.
+- A parent may be missing from `Tracks`, if it never entered the gas.
+- Times are counted from the start of the event. Different events have no time relation.
+
+For example, all compact files of a run by hand:
+
+```cpp
+TChain g("GroupVolumes");
+g.Add("outfiles_V2/compact*.root");
+g.Draw("EnergyDeposit*1000", "EnergyDeposit>0");
+```
+
+## Compare compact with raw
+
+To simulate the same 30 K40 decays in all three modes and compare them, without starting a campaign:
+
+```bash
+python3 validation/compact_transport.py --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/compact-check"
+```
+
+It needs the [Python packages](SETUP.md#python-packages) and prints `parity` and the file sizes.

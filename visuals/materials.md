@@ -60,4 +60,4 @@ Activity per kg, and the total for the whole detector. `<` is an upper limit use
 | <img src="images/chip-G4_POLYCARBONATE.svg" alt="polycarbonate"> | Lens, polycarbonate elements | optimistic | 9.05×10<sup>-6</sup> | 5.05×10<sup>-6</sup> | 7.12×10<sup>-5</sup> | Bq/kg | 2.13 / 1.19 / 16.7 | assumed equal to PMMA: UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1; assumed equal to PMMA: retained thesis Table 7.1 Acrylic |
 | <img src="images/chip-G4_Si.svg" alt="silicon"> | Sensors | both (fixed) | 2.00×10<sup>-3</sup> | 2.80×10<sup>-3</sup> | 9.00×10<sup>-3</sup> | Bq/kg | 0.572 / 0.801 / 2.57 | thesis Table 7.1 |
 
-Full references and conversions: [radioactive sources](../docs/STUDY_SOURCES.md).
+Full references and conversions: [radioactive sources](../docs/SOURCES.md).

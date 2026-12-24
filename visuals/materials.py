@@ -24,7 +24,7 @@ COMPONENTS = {
     'LensPC': ('Lens, polycarbonate elements', ['LensL4', 'LensL7', 'LensL11']), 'Sensors': ('Sensors', ['Sensor'])}
 FILLINGS = {'GasVolume': 'Drift gas (sensitive)', 'GEMTransferGas': 'Gas between the GEMs', 'VesselGas': 'Gas in the rest of the vessel',
             'Port': 'Gas in the ports'}
-SOURCES = {  # full references: docs/STUDY_SOURCES.md
+SOURCES = {  # full references: docs/SOURCES.md
     'EFCu': 'electroformed copper, thesis Table 7.1', 'SNOAcrylic': 'SNO acrylic, arXiv:0709.4524 Table 3; K40 not reported',
     'RadiopurePMMA': 'Reynolds UVT acrylic, NIM A 943 (2019) 162443 Table 1; K40 from thesis Table 7.1',
     'Silicon': 'thesis Table 7.1', 'CompletedMBNLResistor': 'MBNL resistor, arXiv:2601.05985 Table 9'}
@@ -117,7 +117,7 @@ def page(g, path):
             totals = ' / '.join(number(1000*values[i][3]) if i in values else '-' for i in ISOTOPES)
             text = sources[c][s] if fixed else '; '.join(sources[c][s])
             out.append(f'| {chip(m)} | {name} | {"both (fixed)" if fixed else s} | {" | ".join(cells)} | {unit.replace("reference-", "")} | {totals} | {text} |')
-    out += ['', 'Full references and conversions: [radioactive sources](../docs/STUDY_SOURCES.md).', '']
+    out += ['', 'Full references and conversions: [radioactive sources](../docs/SOURCES.md).', '']
     path.write_text('\n'.join(out))
 
 
