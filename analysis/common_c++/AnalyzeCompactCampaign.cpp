@@ -3,7 +3,8 @@
 //   g++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.cpp \
 //       -I. $(root-config --cflags --libs) -lRooFitHS3 -lRooFitJSONInterface \
 //       -o analysis/common_c++/AnalyzeCompactCampaign
-//   analysis/common_c++/AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE]
+//   analysis/common_c++/AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE]
+// --scenario is required for internal cygno-optics-v5 campaigns and refused for all others.
 // Do not use -ffast-math: the order of floating-point operations is scientific input.
 // ROOT 6.40 builds without libRooFitJSONInterface: omit that library (see README).
 // ROOT's own JSON reader avoids an external JSON dependency. No Geant4 is needed.
@@ -553,6 +554,8 @@ struct ReportIdentity {
     std::string layout, fingerprint, coverage, title, caption, scaleConvention;
     std::array<std::string, selectionCount> figureTitles;
     std::string scenarioId, model; // Empty scenario: no radioassay normalization scenario (external).
+    std::string matrixId; // Differs from scenarioId only in v5, where a scenario file adds activities.
+    std::string scenarioText; // Exact v5 scenario file, copied into the output; empty otherwise.
     std::vector<std::string> provenanceFiles;
 };
 
@@ -616,14 +619,23 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
     TNamed("DetectorModel", model.c_str()).Write();
     if (!scenarioId.empty()) {
         const std::string normalizationScenario = "{\"schema_version\":1,\"scenario_id\":\"" + scenarioId +
-            "\",\"detector_model\":\"" + model + "\",\"simulation_matrix_id\":\"" + scenarioId +
-            "\",\"interpretation\":\"simulation-matrix-activities-on-matching-transport\"}\n";
+            "\",\"detector_model\":\"" + model + "\",\"simulation_matrix_id\":\"" + report.matrixId + "\",\"interpretation\":\"" +
+            (report.scenarioText.empty() ? "simulation-matrix-activities-on-matching-transport"
+                                         : "simulation-matrix-plus-scenario-activities-on-matching-transport") + "\"}\n";
         TObjString(normalizationScenario.c_str()).Write("normalization-scenario.json");
         std::ofstream scenarioFile(staged / "normalization-scenario.json");
         scenarioFile << normalizationScenario;
         scenarioFile.close();
         require(bool(scenarioFile), "Normalization scenario write failure");
         summary << "Normalization scenario: " << scenarioId << "\n";
+        if (!report.scenarioText.empty()) {
+            TObjString(report.scenarioText.c_str()).Write("scenario.json");
+            std::ofstream copy(staged / "scenario.json");
+            copy << report.scenarioText;
+            copy.close();
+            require(bool(copy), "Scenario copy failure");
+            summary << "Source matrix: " << report.matrixId << "; scenario file copied to scenario.json\n";
+        }
     }
     summary << "Detector model: " << model << "\n\n";
     TNamed("ROOTVersion", gROOT->GetVersion()).Write();
@@ -702,8 +714,9 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             summary << selections[cut] << ' ' << windows[w] << ": count=" << totalCounts[cut][w]
                     << " rate/year=" << totalRates[cut][w] << " variance/year^2=" << totalVariances[cut][w] << '\n';
 
-    const std::array<const char*, 9> colors = {
-        "#0072B2", "#999999", "#56B4E9", "#E69F00", "#CC79A7", "#D55E00", "#009E73", "#332288", "#882255"};
+    const std::array<const char*, 11> colors = {
+        "#0072B2", "#999999", "#56B4E9", "#E69F00", "#CC79A7", "#D55E00", "#009E73", "#332288", "#882255",
+        "#F0E442", "#117733"};
     std::array<std::unique_ptr<TH1D>,selectionCount> totalSpectra;
     for (cut = 0; cut < selectionCount; ++cut) {
         auto* directory = output.mkdir(selections[cut]);
@@ -819,7 +832,7 @@ int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, co
     // Campaigns written before the model field existed were always built as v2.
     const std::string model = firstConfig.has_child("model") ? firstConfig["model"].val() : "cygno-300elj-v2";
     const double incident = number(first["incident_rate_s"]);
-    require(model == "cygno-copper-cathode-v4" || model == "cygno-acrylic-v3" || model == "cygno-300elj-v2",
+    require(model == "cygno-optics-v5" || model == "cygno-copper-cathode-v4" || model == "cygno-acrylic-v3" || model == "cygno-300elj-v2",
             "Unknown detector model");
     require(particle == "gamma" || particle == "neutron", "Unknown external primary");
     require(shield == "none" || shield == "copper20" || shield == "water-tank", "Unknown shield");
@@ -931,19 +944,25 @@ int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, co
                         scaleText.str(),
                         {title + ": no fiducial cut", title + ": 20 mm fiducial cut",
                          title + ": 20 mm fiducial + single-volume", title + ": 20 mm fiducial + single-volume + prompt multi-site veto"},
-                        "", model, provenance},
+                        "", model, "", "", provenance},
                        results, parameters, topologyCaption);
 }
 
 int main(int argc, char** argv) try {
-    require(argc == 3 || argc == 5,
-            "Usage: AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] (default 1 ns)");
+    require(argc == 3 || argc == 5 || argc == 7,
+            "Usage: AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE] "
+            "(default 1 ns; a scenario is required for internal cygno-optics-v5 campaigns only)");
     TopologyParameters parameters;
-    if (argc == 5) {
-        require(std::string(argv[3]) == "--coincidence-ns", "Unknown analysis option");
+    std::string scenarioPath;
+    std::set<std::string> options;
+    for (int i = 3; i < argc; i += 2) {
+        const std::string option = argv[i];
+        require((option == "--coincidence-ns" || option == "--scenario") && options.insert(option).second,
+                "Unknown or repeated analysis option");
+        if (option == "--scenario") { scenarioPath = argv[i + 1]; continue; }
         size_t used = 0;
-        parameters.coincidenceNs = std::stod(argv[4], &used);
-        require(used == std::strlen(argv[4]) && std::isfinite(parameters.coincidenceNs) &&
+        parameters.coincidenceNs = std::stod(argv[i + 1], &used);
+        require(used == std::strlen(argv[i + 1]) && std::isfinite(parameters.coincidenceNs) &&
                 parameters.coincidenceNs > 0., "--coincidence-ns must be positive and finite");
     }
     std::ostringstream topologyCaption;
@@ -962,8 +981,10 @@ int main(int argc, char** argv) try {
             "Output must be a NEW directory outside the simulation campaign");
     const auto campaignDocument = readJson(campaignPath / "campaign.json");
     if (campaignDocument->rootnode().has_child("external_campaign_version") ||
-        campaignDocument->rootnode().has_child("external_join_version"))
+        campaignDocument->rootnode().has_child("external_join_version")) {
+        require(!options.count("--scenario"), "--scenario applies only to internal cygno-optics-v5 campaigns");
         return analyzeExternal(campaignPath, outputPath, campaignDocument->rootnode(), parameters, topologyCaption.str());
+    }
     const auto configDocument = readJson(campaignPath / "config.json");
     const auto matrixDocument = readJson(campaignPath / "matrix.json");
     const auto geometryDocument = readJson(campaignPath / "geometry.json");
@@ -984,7 +1005,9 @@ int main(int argc, char** argv) try {
     const std::string policy = config["source_policy"].val();
     const std::string geometryHash = environment["geometry_hash"].val();
     const bool v4 = model == "cygno-copper-cathode-v4";
-    const bool acrylic = v4 || model == "cygno-acrylic-v3";
+    const bool v5 = model == "cygno-optics-v5";
+    const bool copperCathode = v4 || v5;
+    const bool acrylic = copperCathode || model == "cygno-acrylic-v3";
     require((model == "cygno-300elj-v2" || acrylic) && policy == "uniform-volume-v1", "Unsupported model/source policy");
     require(geometry["model"].val() == model && geometry["source_policy"].val() == policy &&
             geometry["layout"].val() == layout && geometry["geometry_hash"].val() == geometryHash &&
@@ -992,10 +1015,15 @@ int main(int argc, char** argv) try {
     const bool gasBkg = config.has_child("gas_bkg") && config["gas_bkg"].val() == "yes";
     require(!config.has_child("gas_bkg") || config["gas_bkg"].val() == "yes" || config["gas_bkg"].val() == "no",
             "Invalid gas flag");
-    require(!gasBkg || v4, "Gas backgrounds require v4");
+    require(!gasBkg || copperCathode, "Gas backgrounds require v4 or v5");
+    require(options.count("--scenario") == v5, v5
+            ? "cygno-optics-v5 needs --scenario FILE (for example config/study/scenarios/measured.json)"
+            : "--scenario applies only to internal cygno-optics-v5 campaigns");
+    if (v5) { categories.push_back("Windows"); categories.push_back("Lens Barrels"); }
     if (gasBkg) { categories.push_back("Gas C14"); categories.push_back("Gas Rn222"); }
-    const std::string scenarioId = gasBkg ? "cygno-radioassay-v4-gas-v1" : v4 ? "cygno-radioassay-v4" : acrylic ? "cygno-300elj-radioassay-v3" : "cygno-300elj-radioassay-v2";
-    require(integer(matrix["schema_version"]) == 1 && matrix["matrix_id"].val() == scenarioId &&
+    const std::string matrixId = v5 ? (gasBkg ? "cygno-radioassay-v5-gas-v1" : "cygno-radioassay-v5") :
+        gasBkg ? "cygno-radioassay-v4-gas-v1" : v4 ? "cygno-radioassay-v4" : acrylic ? "cygno-300elj-radioassay-v3" : "cygno-300elj-radioassay-v2";
+    require(integer(matrix["schema_version"]) == 1 && matrix["matrix_id"].val() == matrixId &&
             integer(matrix["seconds_per_year"]) == 31536000 &&
             matrix["quantity_policy"].val() == "constructed-component-mass-kg-or-placement-count",
             "Unsupported matrix/year/quantity convention");
@@ -1009,17 +1037,28 @@ int main(int argc, char** argv) try {
     if (acrylic) {
         sourceIsotopes["GEMsCopper"] = {"U238","Th232"};
         sourceIsotopes["CathodesCopper"] = {"U238","Th232"};
-        const auto& reference = matrix["provenance"][v4 ? "v4_layers" : "historical_layers"];
+        const auto& reference = matrix["provenance"][v5 ? "v5_layers" : v4 ? "v4_layers" : "historical_layers"];
         require(reference["reference_matrix_id"].val() == "thesis-table7.1-v1" &&
                 reference["reference_matrix_sha256"].val() ==
                     "de7eddc44076f0697d36a693894eb0d927da964770dc9762f684b34eb0a65836",
                 "Missing Table 7.1 layer provenance");
     }
-    if (v4) {
+    if (copperCathode) {
         sourceIsotopes.erase("CathodesPolyimide");
         sourceIsotopes.erase("CathodesCopper");
         sourceIsotopes["Cathode"] = {"U238","Th232"};
         sourceIsotopes["GEMsPolyimide"] = {"U238","Th232"};
+    }
+    // Rows without an activity in the v5 matrix, with their constructed material.
+    const std::map<std::string,std::string> scenarioMaterials = v5 ? std::map<std::string,std::string>{
+        {"LensSilica","LensFusedSilica"}, {"LensPMMA","PMMA"}, {"LensPC","G4_POLYCARBONATE"}, {"Windows","PMMA"}}
+        : std::map<std::string,std::string>{};
+    if (v5) {
+        sourceIsotopes.erase("Lens");
+        for (const auto& [component,material] : scenarioMaterials) sourceIsotopes[component] = {"U238","Th232","K40"};
+        sourceIsotopes["LensBarrel"] = {"U238","Th232"};
+    }
+    if (v4) {
         const auto& lens = matrix["provenance"]["lens"];
         require(lens["source"].val() == "nEXO-1805.11142v2-table6.1-Heraeus-quartz" &&
                 number(lens["reference_mass_kg_per_piece"]) == 1.0 &&
@@ -1036,6 +1075,31 @@ int main(int argc, char** argv) try {
     require(rows.is_seq() && rows.num_children() == contributionCount &&
             campaign["job_records"].num_children() == contributionCount && campaign["coverage"].val() == coverage,
             "Expected all canonical matrix contributions and job records");
+
+    // A scenario supplies exactly the activities the matrix leaves open, never a fixed one.
+    std::string scenarioId = matrixId, scenarioText;
+    std::map<std::string, double> scenarioActivities;
+    if (v5) {
+        scenarioText = readText(scenarioPath);
+        const auto document = readJson(scenarioPath);
+        const auto& scenario = document->rootnode();
+        scenarioId = scenario["scenario_id"].val();
+        require(integer(scenario["schema_version"]) == 1 && scenario["detector_model"].val() == model &&
+                !scenarioId.empty() && scenarioId.find_first_not_of(
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == std::string::npos,
+                "Invalid activity scenario identity: " + scenarioPath);
+        for (const auto& entry : scenario["activities"].children()) {
+            const double activity = number(entry["activity_Bq_kg"]);
+            require(activity > 0. && !entry["basis"].val().empty() && !entry["source"].val().empty(),
+                    "Scenario activity needs a positive value, basis and source: " + entry.key());
+            require(scenarioActivities.emplace(entry.key(), activity).second, "Repeated scenario activity: " + entry.key());
+        }
+        std::set<std::string> open;
+        for (const auto& row : rows.children()) if (!row.has_child("activity")) open.insert(row["id"].val());
+        for (const auto& [id,activity] : scenarioActivities)
+            require(open.erase(id) == 1, "Scenario activity is not an open matrix row: " + id);
+        require(open.empty(), "Scenario lacks an activity for " + (open.empty() ? "" : *open.begin()));
+    }
 
     // ------------------------------------------------------------
     // 2. Read constructed quantities and contribution information
@@ -1079,10 +1143,10 @@ int main(int argc, char** argv) try {
                         (std::stod(fields.at(columns.at("volume_mm3")))*1e-6*.0015273872) - 1.) < 1e-12,
                     "Gas mixture/material mismatch");
         }
-        if (v4 && component == "Cathode")
-            require(fields.at(columns.at("geometry_material")) == "G4_Cu", "v4 cathode must be copper");
-        if (v4 && component == "Vessel")
-            require(fields.at(columns.at("geometry_material")) == "G4_Cu", "v4 vessel must be copper");
+        if (copperCathode && (component == "Cathode" || component == "Vessel" || component == "LensBarrel"))
+            require(fields.at(columns.at("geometry_material")) == "G4_Cu", component + " must be copper");
+        if (scenarioMaterials.count(component))
+            require(fields.at(columns.at("geometry_material")) == scenarioMaterials.at(component), "Wrong optics material: " + component);
         size_t usedMass = 0, usedPieces = 0;
         const auto& massText = fields.at(columns.at("mass_kg"));
         const auto& piecesText = fields.at(columns.at("pieces"));
@@ -1154,24 +1218,28 @@ int main(int argc, char** argv) try {
         componentCategories[component] = result.category;
         componentUnits[component] = result.unit;
         require(result.unit == "Bq/kg" || result.unit == "Bq/piece", "Unsupported activity unit");
-        result.activity = number(row["activity"]);
-        if (acrylic && (result.category == "GEMs" || result.category == "Cathodes" || (v4 && component == "Vessel"))) {
+        const bool open = scenarioMaterials.count(component) > 0;
+        require(row.has_child("activity") != open, "Unexpected fixed or missing matrix activity: " + result.id);
+        if (open) require(row["activity_basis"].val() == "scenario", "Wrong scenario row basis: " + result.id);
+        result.activity = open ? scenarioActivities.at(result.id) : number(row["activity"]);
+        if (acrylic && (result.category == "GEMs" || result.category == "Cathodes" ||
+                        (copperCathode && component == "Vessel") || component == "LensBarrel")) {
             const bool core = component == "GEMsPolyimide" || component == "CathodesPolyimide";
             const std::map<std::string,double> activities = core
-                ? (v4 ? std::map<std::string,double>{{"U238",1.364e-5},{"Th232",4.466e-6}}
+                ? (copperCathode ? std::map<std::string,double>{{"U238",1.364e-5},{"Th232",4.466e-6}}
                       : std::map<std::string,double>{{"U238",.000296},{"Th232",5.69e-5},{"K40",7.12e-5}})
                 : std::map<std::string,double>{{"U238",1.31e-7},{"Th232",3.4e-8}};
             require(result.unit == "Bq/kg" && result.activity == activities.at(row["chain_start"]["name"].val()) &&
-                    row["assay_material"].val() == (core ? (v4 ? "SNOAcrylic" : "Acrylic") : "EFCu") &&
+                    row["assay_material"].val() == (core ? (copperCathode ? "SNOAcrylic" : "Acrylic") : "EFCu") &&
                     row["activity_basis"].val() == (core ? "upper-limit-used-as-value" : "table-value"),
                     "Changed layer activity/basis");
-            if (v4 && core)
+            if (copperCathode && core)
                 require(row["provenance"].val() == "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
                         "Changed SNO acrylic source");
         }
-        if (v4) {
+        if (copperCathode) {
             const bool perPiece = component == "Lens" || component == "Resistors";
-            require(result.unit == (perPiece ? "Bq/piece" : "Bq/kg"), "Wrong v4 activity unit");
+            require(result.unit == (perPiece ? "Bq/piece" : "Bq/kg"), "Wrong v4/v5 activity unit");
             if (component == "Lens") {
                 const std::map<std::string,double> activities{
                     {"U238",1.86e-5},{"Th232",9.338e-7},{"K40",1.6775e-5}};
@@ -1249,11 +1317,11 @@ int main(int argc, char** argv) try {
     return writeReport({campaignPath, outputPath, layout, campaign["fingerprint"].val(), coverage,
                         "Internal radioactivity",
                         layout + " | " + config["mode"].val() + " | " + coverage + " contributions | physics unvalidated" +
-                            (acrylic ? " | " + scenarioId : ""),
+                            (v5 ? " | scenario " + scenarioId : acrylic ? " | " + scenarioId : ""),
                         "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
                         {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
                          "20 mm fiducial + single-volume", "20 mm fiducial + single-volume + prompt multi-site veto"},
-                        scenarioId, model, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
+                        scenarioId, model, matrixId, scenarioText, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
                        results, parameters, topologyCaption.str());
     return 0;
 } catch (const std::exception& error) {
