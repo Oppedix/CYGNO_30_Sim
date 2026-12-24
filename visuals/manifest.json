@@ -1,14 +1,14 @@
 {
  "model": "cygno-optics-v5",
  "layout": "cygno-11x7-v1",
- "geometry_hash": "382fd69a25e600ac465dfb11d07bc5fbc93e899fc72d4c85f9eb92670d2c3840",
+ "geometry_hash": "55853241b309dec4c1eae9bf780246b906ceb783fee6727ef5c9a133ca291ae2",
  "external_geometry_hash": "590cd561b3a81b78743f7ba45d5b833b2afc86ce9945cfd650e1792c14f14cd1",
  "geant4": "Name: geant4-11-04-patch-02 [MT]",
  "inputs_sha256": {
-  "common/DetectorGeometry.hh": "ca21f64f9e0957427fba3807b0936941182b04fc9f045d720c00bdb715d18536",
+  "common/DetectorGeometry.hh": "9c94a7f4d9d6a5b7b47685aca7ed49a49eebb254c151c43d3cce6b044b4a2338",
   "common/LensPrescription.hh": "314890ac6c24f860f7535bf625de83f9b13e5c1ac38daa2ad3bf8c2e4ac47959",
   "common/ExternalGeometry.hh": "590cd561b3a81b78743f7ba45d5b833b2afc86ce9945cfd650e1792c14f14cd1",
-  "src/geometry/DetectorConstruction.cc": "de772f3b75db83983b543149b99a535bfaa0052227ee4995a5f33d7017b263ac",
+  "src/geometry/DetectorConstruction.cc": "c554c40f218d63259a2636da52d3881727e8883bae1e33e5efa752c208f3a03b",
   "config/study/cygno-radioassay-v5.json": "6f3844ea54bd194c96289a4e1059aa5a100faf803f5da192723192abbd43e160",
   "config/study/scenarios/measured.json": "cf9ef944eea3e4be68a66559f1980c1bb20ed5bfaadcfdad980becbbf0e2a7ff",
   "config/study/scenarios/optimistic.json": "e0f0f9e60b2dcda3e8d09aabd2c31ae0112b0c4e4e8ecef5d6230bf1b3d750c9"
@@ -72,6 +72,14 @@
   "L9 on the axis": 22.4166,
   "L10 on the axis": 12.3,
   "L11 on the axis": 4.2,
-  "L12 on the axis": 10.8
+  "L12 on the axis": 10.8,
+  "strip thickness, side +X": 0.035,
+  "support thickness, side +X": 0.075,
+  "strip thickness, side -X": 0.035,
+  "support thickness, side -X": 0.075,
+  "strip thickness, side +Y": 0.035,
+  "support thickness, side +Y": 0.075,
+  "strip thickness, side -Y": 0.035,
+  "support thickness, side -Y": 0.075
  }
 }

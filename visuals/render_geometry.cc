@@ -223,7 +223,7 @@ private:
       fNavigator.SetGeometricallyLimitedStep();
       point+=length*dir; t=next;
       volume=fNavigator.LocateGlobalPointAndSetup(point,&dir,true);
-      if (volume && (!valid || fNavigator.EnteredDaughterVolume())) { // the exit normal is another part's where field-cage parts overlap
+      if (volume && (!valid || fNavigator.EnteredDaughterVolume())) { // the exit normal may belong to another part
         const auto& local=fNavigator.GetGlobalToLocalTransform();
         normal=local.InverseTransformAxis(volume->GetLogicalVolume()->GetSolid()->SurfaceNormal(local.TransformPoint(point)));
       }

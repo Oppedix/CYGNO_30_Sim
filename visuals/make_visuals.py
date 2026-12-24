@@ -99,13 +99,10 @@ def frames(g):
     none.append(fit('cage_zoom', 1240, 1000, (-.55, .75, .6), lo, hi,
                     [[f'module {M}', 'show RingSupport,RingStrip,Resistor,Cathode', box((lo[0], lo[1], -.03), hi),
                       'cut RingSupport -1 0 0 4']], (150, 130, 60, 90)))
-    # Scanned from the drift gas outwards, like the four walls below; turned upright when drawn.
+    # Scanned from the drift gas outwards, like the wall below; turned upright when drawn.
     none.append(Frame('cage_along', 420, 2000, (0, hy+.33, 31), (0, 1, 0), (0, 0, 1), 1.15/420, 62/2000))
     z = D['firstStripZ'] + 4*(D['stripLength']+D['stripGap'])
-    for name, direction, up in (('px', (1, 0, 0), (0, 1, 0)), ('mx', (-1, 0, 0), (0, 1, 0)), ('py', (0, 1, 0), (1, 0, 0)), ('my', (0, -1, 0), (1, 0, 0))):
-        half = hx if direction[0] else hy
-        centre = np.array(direction)*(half+.05) + np.array([0, 100, z] if direction[0] else [100, 0, z])
-        none.append(Frame('wall_'+name, 460, 300, centre, direction, up, .28/460))
+    none.append(Frame('wall_px', 1200, 340, (hx+.05, 100, z), (1, 0, 0), (0, 1, 0), .3/1200))
     # GEMs.
     gz = D['gemInnerZ']
     none.append(Frame('gem', 2000, 380, (cx, cy, (gz+D['gemOuterZ'])/2), (0, 0, 1), (0, 1, 0), 5.8/2000))
@@ -194,6 +191,8 @@ def cross_check(g, paths):
             ('water above the cavity', thick('tank_up', 'WaterTank'), D['tankHalfHeight']-g['cavity_half'][1]),
             ('minimum water', thick('tank_corner', 'WaterTank'), D['tankRadius']-np.hypot(g['cavity_half'][0], g['cavity_half'][2]))]
     rows += [(f'{e["id"]} on the axis', thick('axis', 'Lens'+e['id']), e['thickness']) for e in g['lens']]
+    rows += [(f'{part} thickness, side {side}', thick('wall_'+wall, volume), D[part])
+             for wall, side in (('px', '+X'), ('mx', '-X'), ('py', '+Y'), ('my', '-Y')) for part, volume in (('strip', 'RingStrip'), ('support', 'RingSupport'))]
     for what, measured, header in rows:
         if abs(measured-header) > 1e-6:
             raise RuntimeError(f'{what}: the navigator finds {measured} mm, the header says {header} mm')
@@ -456,7 +455,7 @@ class Pictures:
     def field_cage_section(self):
         scan, D = self.frame('cage_along'), self.D
         f = Frame('upright', scan.h, scan.w, scan.c, scan.u, scan.r, scan.scale_up, scan.scale)
-        c = Canvas(2160, 1330)
+        c = Canvas(2160, 1270)
         x0, y0 = 80, 130
         c.image(self.draw('cage_along', thicken=0).transpose(1, 0, 2)[::-1, ::-1], x0, y0)
         P = lambda *p: f.project(p) + [x0, y0]
@@ -474,21 +473,19 @@ class Pictures:
         c.label('PMMA support 75 µm', P(0, h+.06, strip(0, 1)+5), (P(0, 0, first)[0]+20, 330))
         c.label('cathode', P(0, h-.12, 0)+[2, 0], (P(0, 0, 3)[0]+40, 500))
         c.text(P(0, 0, 52)[0], P(0, h+.5, 0)[1], 'gas', box=False)
-        # The four walls, always drawn from the drift gas (left) outwards.
-        c.text(1080, 620, 'Across a strip on the four sides of the module (true proportions)', size=30, weight='bold')
-        for i, (name, title) in enumerate((('px', 'side +X'), ('mx', 'side −X'), ('py', 'side +Y (resistors)'), ('my', 'side −Y'))):
-            x, y = 80+i*515, 745
-            fw = self.frame('wall_'+name)
-            c.image(self.draw('wall_'+name, thicken=0), x, y)
-            c.text(x+fw.w/2, y-40, title)
-            half = D['cathodeX' if name[1] == 'x' else 'cathodeY']/2
-            pixel = lambda value: x + fw.w/2 + (value-half-.05)/fw.scale
-            for n, (volume, a, b) in enumerate(p for p in self.paths['wall_'+name] if p[0] in ('RingStrip', 'RingSupport')):
-                level = y+fw.h+34+n*78
-                word = 'strip' if volume == 'RingStrip' else 'support'
-                c.dim((pixel(a), level), (pixel(b), level), f'{word} {1000*(b-a):.1f} µm', side=34, extend=((pixel(a), y+fw.h), (pixel(b), y+fw.h)))
-            c.text(x+48, y+fw.h/2, 'drift\ngas', box=False, size=25)
-        c.legend(600, 1290, ['G4_Cu', 'PMMA', 'ResistorFusedSilica', 'CYGNO_gas'])
+        # One wall, drawn from the drift gas (left) outwards; cross_check() measures all four.
+        c.text(1080, 640, 'Across a strip, the same on all four sides (true proportions)', size=30, weight='bold')
+        fw = self.frame('wall_px')
+        x, y = 1080-fw.w/2, 700
+        c.image(self.draw('wall_px', thicken=0), x, y)
+        pixel = lambda value: x + fw.w/2 + (value-D['cathodeX']/2-.05)/fw.scale
+        for volume, a, b in self.paths['wall_px']:
+            if volume in ('RingStrip', 'RingSupport'):
+                word = 'copper strip' if volume == 'RingStrip' else 'PMMA support'
+                c.dim((pixel(a), y+fw.h+34), (pixel(b), y+fw.h+34), f'{word}\n{1000*(b-a):.0f} µm', side=50, extend=((pixel(a), y+fw.h), (pixel(b), y+fw.h)))
+        c.text(x+180, y+fw.h/2, 'drift gas', box=False)
+        c.text(x+fw.w-180, y+fw.h/2, 'gas', box=False)
+        c.legend(600, 1230, ['G4_Cu', 'PMMA', 'ResistorFusedSilica', 'CYGNO_gas'])
         return c
 
     def gem_stack(self):

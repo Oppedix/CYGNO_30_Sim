@@ -40,6 +40,6 @@ python3 visuals/make_visuals.py --build BUILD
 | Made from | |
 |---|---|
 | Detector model | `cygno-optics-v5` |
-| Geometry hash | `382fd69a25e600ac465dfb11d07bc5fbc93e899fc72d4c85f9eb92670d2c3840` |
+| Geometry hash | `55853241b309dec4c1eae9bf780246b906ceb783fee6727ef5c9a133ca291ae2` |
 
 `tests/test_visuals.py` fails if the geometry changes and the pictures are not made again.
