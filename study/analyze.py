@@ -35,6 +35,8 @@ def analyze(root, output, allow_partial=False, step_size='64 MB'):
     output = output.resolve()
     require(not output.exists(), 'Analysis output must be a new directory; previous results are never overwritten')
     require(not output.is_relative_to(root.resolve()), 'Analysis output must be outside the campaign')
+    require(rt.read(root/'campaign.json')['identity']['config']['model'] != 'cygno-optics-v5',
+            'Python analysis does not support cygno-optics-v5; use analysis/common_c++/AnalyzeCompactCampaign with --scenario')
     jobs = validate_campaign(root, allow_partial=allow_partial)
     require(jobs, 'No complete jobs to analyze')
     campaign = rt.read(root/'campaign.json')

@@ -212,7 +212,7 @@ fi
             self.assertIn('Using Python '+str(Path(tmp)/'bin/python3'),r.stdout)
             clean=f' | PYTHONPATH=unset G4LEDATA={job.resolve()}/runtime/datasets/G4LEDATA G4NEUTRONXSDATA=unset'
             self.assertEqual(calls,[f'runtime/source/condor/assets.py check {job.resolve()}/runtime'+clean,
-                                    'runtime/source/study/simulate.py --config runtime/source/config/study/cygno-11x7-v4.json --build runtime/build '
+                                    'runtime/source/study/simulate.py --config runtime/source/config/study/cygno-11x7-v5.json --build runtime/build '
                                     '--output int-smoke --primaries 1000 --jobs 8 --output-mode compact --archive'+clean])
 
     def test_internal_worker_failures_leave_no_declared_output(self):

@@ -35,6 +35,8 @@ def analyze(source,output,step_size='64 MB'):
     require(not output.is_relative_to(source),'Analysis output must be outside the campaign')
     record,members,generated=runs(source)
     first=members[0][1];cfg=first['identity']['config']
+    require(cfg.get('model')!='cygno-optics-v5',
+            'Python analysis does not support cygno-optics-v5; use analysis/common_c++/AnalyzeCompactCampaign')
     category='External '+cfg['particle']
     # One flux scale for every run: pooled primaries, never a sum of normalized spectra.
     scale=first['incident_rate_s']*31536000/generated

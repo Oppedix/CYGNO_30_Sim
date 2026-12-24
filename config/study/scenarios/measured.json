@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "scenario_id": "measured",
+  "detector_model": "cygno-optics-v5",
+  "description": "Values measured on samples of the candidate materials",
+  "activities": {
+    "LensSilica_U238": {
+      "activity_Bq_kg": 0.00062,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value; Ra226 value applied to the whole U238 chain (secular equilibrium)",
+      "source": "Heraeus Spectrosil disks, HPGe GeMPI4"
+    },
+    "LensSilica_Th232": {
+      "activity_Bq_kg": 0.00033,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value; Th228 value applied to the whole Th232 chain (secular equilibrium)",
+      "source": "Heraeus Spectrosil disks, HPGe GeMPI4"
+    },
+    "LensSilica_K40": {
+      "activity_Bq_kg": 0.008,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.004,
+      "basis": "measured",
+      "source": "Heraeus Spectrosil disks, HPGe GeMPI4"
+    },
+    "LensPMMA_U238": {
+      "activity_Bq_kg": 0.0015,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0004,
+      "basis": "measured; Ra226 value applied to the whole U238 chain (secular equilibrium)",
+      "source": "Sample PMMA PCI DDT113"
+    },
+    "LensPMMA_Th232": {
+      "activity_Bq_kg": 0.001,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0003,
+      "basis": "measured; Th228 value applied to the whole Th232 chain (secular equilibrium)",
+      "source": "Sample PMMA PCI DDT113"
+    },
+    "LensPMMA_K40": {
+      "activity_Bq_kg": 0.016,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value",
+      "source": "Sample PMMA PCI DDT113"
+    },
+    "LensPC_U238": {
+      "activity_Bq_kg": 0.0007,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0002,
+      "basis": "measured; Ra226 value applied to the whole U238 chain (secular equilibrium)",
+      "source": "Sample TECANAT DDT8896"
+    },
+    "LensPC_Th232": {
+      "activity_Bq_kg": 0.0003,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0001,
+      "basis": "measured; Th228 value applied to the whole Th232 chain (secular equilibrium)",
+      "source": "Sample TECANAT DDT8896"
+    },
+    "LensPC_K40": {
+      "activity_Bq_kg": 0.007,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.002,
+      "basis": "measured",
+      "source": "Sample TECANAT DDT8896"
+    },
+    "Windows_U238": {
+      "activity_Bq_kg": 0.0015,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0004,
+      "basis": "measured; Ra226 value applied to the whole U238 chain (secular equilibrium)",
+      "source": "Sample PMMA PCI DDT113"
+    },
+    "Windows_Th232": {
+      "activity_Bq_kg": 0.001,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 0.0003,
+      "basis": "measured; Th228 value applied to the whole Th232 chain (secular equilibrium)",
+      "source": "Sample PMMA PCI DDT113"
+    },
+    "Windows_K40": {
+      "activity_Bq_kg": 0.016,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value",
+      "source": "Sample PMMA PCI DDT113"
+    }
+  }
+}

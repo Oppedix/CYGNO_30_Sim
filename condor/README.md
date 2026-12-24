@@ -1,12 +1,11 @@
 # CNAF Tier1 queue submissions: external replicas and internal campaigns
 
-The current v4 detector has a **5 mm electroformed-copper vessel** and internal lens activities
-converted using **1 kg per physical piece** (22 material contributions, 24 with
-optional gas). One submission is one Condor job:
+The default detector is `cygno-optics-v5` (33 material contributions, 35 with
+optional gas; [geometry](../docs/SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel)). One submission is one Condor job:
 
 - **External** (sections 2–5): one job = one hall gamma or neutron replica, 1 CPU.
 - **Internal** ([section 6](#6-internal-campaigns-one-job--one-complete-campaign)):
-  one job = one complete 22-contribution campaign, `CYGNO_CPUS` CPUs (default 8).
+  one job = one complete 33-contribution campaign, `CYGNO_CPUS` CPUs (default 8).
   **Smoke and qualification campaigns only** (up to about 100k primaries per
   contribution); production internal campaigns run from the Jupyter terminal.
 
@@ -83,7 +82,7 @@ transport primaries**, and records receipts, linked libraries and effective data
 It freezes tracked source plus the true originating Git record, the two Linux
 executables, non-system linked libraries and every resolved Geant4 dataset.
 Only runner timeouts change in copies of the canonical Hall C gamma/neutron
-configs. Physics, spectra, fluxes, radius convention, v4 geometry, the configs'
+configs. Physics, spectra, fluxes, radius convention, v5 geometry, the configs'
 shield (`water-tank`), 11x7 and compact output stay unchanged; the environment
 probe uses that same shield. No old LIME/CYGNO04 geometry is used.
 The assets directory must be **new and outside source**. Never edit it; prepare
@@ -268,8 +267,8 @@ external grouping became the internal one are refused: submit fresh replicas.
 
 ## 6. Internal campaigns: one job = one complete campaign
 
-One job runs the unchanged internal runner `study/simulate.py` on all 22 material
-contributions of `config/study/cygno-11x7-v4.json`, `CYGNO_CPUS` of them at a
+One job runs the unchanged internal runner `study/simulate.py` on all 33 material
+contributions of `config/study/cygno-11x7-v5.json`, `CYGNO_CPUS` of them at a
 time (one serial Geant4 process each), with compact output, its mandatory
 four-case decay preflight and `--archive`. The job uploads exactly
 `NAME.tar.gz` and `NAME.tar.gz.sha256`: the complete campaign, so both internal
@@ -281,6 +280,9 @@ preflight or any contribution fails, or if the archive is larger than
 worker script; changing it means editing `run_geant4_worker.sh` and preparing
 new assets). The queue path runs the materials-only matrix; for the optional gas
 scenario (`--gas-bkg yes`) use the [interactive recipe](../internal/docs/WORKFLOW.md#cluster-entry-point).
+
+The sizes and times below were measured with the 22 contributions of v4; they
+have not been measured for v5.
 
 **Size limit: smoke and qualification only, not production.** The 3M-primary
 internal campaign on CNAF holds 112.9 GB of `compact.root` (RingStrips_U238
@@ -388,7 +390,7 @@ python3 condor/campaign_transfer.py restore "$UPLOAD/$NAME.tar.gz" "$CYGNO_RUNS/
 ```
 
 `restore` checks the archive against its `.sha256`, rejects unsafe members,
-validates the complete internal campaign (all 22 contributions, decay preflight,
+validates the complete internal campaign (all 33 contributions, decay preflight,
 checksums) and refuses an existing output directory. Then run the analyses as in
 the [internal guide](../internal/README.md#python-analysis), with a new output
 directory each:

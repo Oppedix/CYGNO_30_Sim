@@ -28,7 +28,7 @@ def probe(build, directory, cfg):
     require(re.search(r'\b(?:11\.3\.1|geant4-11-03-patch-01)\b', env['geant4']), 'Requires actual Geant4 11.3.1; no fallback')
     require('[MT]' not in env['geant4'], 'Require the custom serial Geant4 11.3.1 binary')
     require(env['source_hash'] == rt.compiled_source_hash() and
-            env['geometry_hash'] == rt.digest(rt.REPO/'common/DetectorGeometry.hh') and
+            env['geometry_hash'] == rt.geometry_hash() and
             geometry == rt.digest(rt.REPO/'common/ExternalGeometry.hh'), 'Stale executable: rebuild this source')
     return dict(environment=env, source_radius_mm=radius, external_geometry_hash=geometry,
                 datasets=rt.dataset_state(env))

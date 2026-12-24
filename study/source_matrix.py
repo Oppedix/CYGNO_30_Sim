@@ -26,7 +26,11 @@ IONS = {'U238': (92, 238), 'Th232': (90, 232), 'K40': (19, 40),
 MATRIX_MODELS = {'cygno-300elj-radioassay-v2': 'cygno-300elj-v2',
                  'cygno-300elj-radioassay-v3': 'cygno-acrylic-v3',
                  'cygno-radioassay-v4': 'cygno-copper-cathode-v4',
-                 'cygno-radioassay-v4-gas-v1': 'cygno-copper-cathode-v4'}
+                 'cygno-radioassay-v4-gas-v1': 'cygno-copper-cathode-v4',
+                 'cygno-radioassay-v5': 'cygno-optics-v5',
+                 'cygno-radioassay-v5-gas-v1': 'cygno-optics-v5'}
+GAS_MATRICES = {'cygno-radioassay-v4': 'cygno-radioassay-v4-gas-v1',
+                'cygno-radioassay-v5': 'cygno-radioassay-v5-gas-v1'}
 
 # Same partial densities and molar masses as the unchanged constructed mixture.
 GAS_CARBON_MASS_FRACTION = (3574.736*.4)/(162.488*.6+3574.736*.4)*12.0107/(12.0107+4*18.998)
@@ -57,10 +61,10 @@ GAS_PROVENANCE = {
 
 
 def with_gas_backgrounds(matrix):
-    """Extend the canonical v4 matrix without changing any material row."""
-    require(matrix['matrix_id'] == 'cygno-radioassay-v4', 'Gas backgrounds require the current v4 material matrix')
+    """Extend the canonical v4 or v5 matrix without changing any material row."""
+    require(matrix['matrix_id'] in GAS_MATRICES, 'Gas backgrounds require the v4 or v5 material matrix')
     matrix = copy.deepcopy(matrix)
-    matrix['matrix_id'] = 'cygno-radioassay-v4-gas-v1'
+    matrix['matrix_id'] = GAS_MATRICES[matrix['matrix_id']]
     matrix['provenance']['gas'] = copy.deepcopy(GAS_PROVENANCE)
     for isotope, activity in (('C14', GAS_C14_ACTIVITY), ('Rn222', 1e-6)):
         z, a = IONS[isotope]
@@ -93,6 +97,14 @@ ACRYLIC_COMPONENTS = COMPONENTS | {
 V4_COMPONENTS = {k: v for k, v in ACRYLIC_COMPONENTS.items()
                  if k not in ('CathodesPolyimide', 'CathodesCopper')} | {'Cathode': ('EFCu', 'Cathodes'),
                      'GEMsPolyimide': ('SNOAcrylic', 'GEMs'), 'Lens': ('HeraeusQuartz', 'Camera Lenses')}
+# Lens glass, lens plastics and windows have no activity in the matrix: transport does
+# not depend on it, so the native analyzer takes it from config/study/scenarios/*.json.
+SCENARIO_COMPONENTS = {
+    'LensSilica': ('FusedSilica', 'Camera Lenses'), 'LensPMMA': ('PMMA', 'Camera Lenses'),
+    'LensPC': ('Polycarbonate', 'Camera Lenses'), 'Windows': ('PMMA', 'Windows')}
+V5_COMPONENTS = {k: v for k, v in V4_COMPONENTS.items() if k != 'Lens'} | SCENARIO_COMPONENTS | {
+    'LensBarrel': ('EFCu', 'Lens Barrels')}
+MODEL_COMPONENTS = {'cygno-copper-cathode-v4': V4_COMPONENTS, 'cygno-optics-v5': V5_COMPONENTS}
 GEM_ACTIVITIES = {'U238': 1.364e-5, 'Th232': 4.466e-6}
 GEM_PROVENANCE = {
     'source': 'Leonard-0709.4524v2-table3-row38-SNO-acrylic',
@@ -150,6 +162,21 @@ V4_LAYERS = HISTORICAL_LAYERS | {
     'core_transport': 'PMMA, 1.190 g/cm3, 50 um; GEM only',
     'extension': 'Cathode is one solid EFCu-assayed copper slab, 500 x 800 x 0.060 mm; no core or skins',
     'scope': 'Copper vessel transport requires fresh internal/external campaigns; lens uses 1 kg per physical piece; no activity override is supported',
+}
+V5_LAYERS = V4_LAYERS | {
+    'scope': 'Enlarged windowed copper vessel and Lobre lenses: v4 campaigns cannot be relabelled as v5',
+}
+OPTICS_PROVENANCE = {
+    'geometry': 'common/LensPrescription.hh; Lobre 12-element low-radioactivity lens, report P22-003 (15/10/2025)',
+    'silica': 'L1, L2, L8, L9 from Lobre manufacturing drawings; SiO2, 2.20 g/cm3',
+    'plastics': 'eight PMMA/polycarbonate elements traced from the layout and mechanical section in P22-003',
+    'tracing_check': 'same tracing on the four silica elements: radii within about 3%, masses within 1%; paraxial focal length 24.7 mm (nominal 25)',
+    'barrel_shape': 'read from the mechanical section in P22-003 (Fig. 3) and simplified',
+    'barrel_material': 'design assumption: EFCu, same activities as the vessel; Lobre does not state the material',
+    'barrel_reason': 'the purest aluminium in arXiv:1105.3591 Table 3 (1.4 mBq/kg Th228, 0.27 mBq/kg Ra226) would give about 3.8 mBq Th228 per barrel, against 0.81 mBq for all measured lens elements',
+    'omitted': 'L12 flange, small retaining rings, aperture stop, camera electronics',
+    'activities': {'fixed': ['LensBarrel'], 'scenario': sorted(SCENARIO_COMPONENTS),
+                   'files': 'config/study/scenarios/*.json, applied by the native ROOT analyzer to one simulation'},
 }
 PMMA_ACTIVITIES = {'U238': 9.05e-6, 'Th232': 5.05e-6, 'K40': 71.2e-6}
 RESISTOR_ASSAY = {'U238': [4.30, .20], 'Th232': [2.00, .16], 'K40': [7.90, .20]}
@@ -217,10 +244,10 @@ def vessel_material_comparison(vessel_mass_kg, copper_density_g_cm3, pmma_densit
                 pmma_K_measured=PMMA_PROVENANCE['K40']['measured'], selected_material='EFCu')
 
 
-def expected_contributions(*, historical=False, acrylic=False, v4=False):
-    components = V4_COMPONENTS if v4 else V1_COMPONENTS if historical else ACRYLIC_COMPONENTS if acrylic else COMPONENTS
+def expected_contributions(*, historical=False, acrylic=False, v4=False, v5=False):
+    components = V5_COMPONENTS if v5 else V4_COMPONENTS if v4 else V1_COMPONENTS if historical else ACRYLIC_COMPONENTS if acrylic else COMPONENTS
     return {(component, isotope) for component, (material, _) in components.items()
-            for isotope in (GEM_ACTIVITIES if material == 'SNOAcrylic' else LENS_ACTIVITIES
+            for isotope in (('U238', 'Th232', 'K40') if component in SCENARIO_COMPONENTS else GEM_ACTIVITIES if material == 'SNOAcrylic' else LENS_ACTIVITIES
                             if material == 'HeraeusQuartz' else PMMA_ACTIVITIES if material == 'RadiopurePMMA' else RESISTOR_ASSAY
                             if material == 'CompletedMBNLResistor' else ASSAYS.get(material) or RETAINED_ACTIVITIES[material])}
 
@@ -243,11 +270,10 @@ def ion_name(ion):
 
 def validate_matrix(matrix, *, historical=False):
     v1 = historical and matrix.get('matrix_id') == 'cygno-300elj-radioassay-v1'
-    gas = matrix.get('matrix_id') == 'cygno-radioassay-v4-gas-v1'
-    if gas:
+    if matrix.get('matrix_id') in GAS_MATRICES.values():
         require(matrix.get('provenance', {}).get('gas') == GAS_PROVENANCE, 'Missing/changed gas provenance')
         base = copy.deepcopy(matrix)
-        base['matrix_id'] = 'cygno-radioassay-v4'
+        base['matrix_id'] = next(k for k, v in GAS_MATRICES.items() if v == matrix['matrix_id'])
         del base['provenance']['gas']
         base['contributions'] = [r for r in base['contributions'] if r.get('component') != 'Gas']
         validate_matrix(base)
@@ -255,9 +281,10 @@ def validate_matrix(matrix, *, historical=False):
         return matrix
     require('gas' not in matrix.get('provenance', {}), 'Gas provenance requires gas matrix identity')
     v4 = matrix.get('matrix_id') == 'cygno-radioassay-v4'
+    v5 = matrix.get('matrix_id') == 'cygno-radioassay-v5'
     acrylic = matrix.get('matrix_id') == 'cygno-300elj-radioassay-v3'
-    components = V4_COMPONENTS if v4 else V1_COMPONENTS if v1 else ACRYLIC_COMPONENTS if acrylic else COMPONENTS
-    expected = expected_contributions(historical=v1, acrylic=acrylic, v4=v4)
+    components = V5_COMPONENTS if v5 else V4_COMPONENTS if v4 else V1_COMPONENTS if v1 else ACRYLIC_COMPONENTS if acrylic else COMPONENTS
+    expected = expected_contributions(historical=v1, acrylic=acrylic, v4=v4, v5=v5)
     require(matrix.get('schema_version') == 1, 'Unsupported matrix schema')
     require(matrix.get('matrix_id') in ({'cygno-300elj-radioassay-v1'} if v1 else MATRIX_MODELS), 'Unsupported source matrix')
     require(matrix.get('seconds_per_year') == 31536000, 'Study year convention changed')
@@ -274,8 +301,12 @@ def validate_matrix(matrix, *, historical=False):
         require(provenance.get('pmma') == PMMA_PROVENANCE and provenance.get('completed_resistor') == RESISTOR_PROVENANCE, 'Missing/changed v2 material provenance')
     if acrylic:
         require(provenance.get('historical_layers') == HISTORICAL_LAYERS, 'Missing/changed v3 layer provenance')
-    if v4:
+    if v4 or v5:
         require(provenance.get('gem_core') == GEM_PROVENANCE, 'Missing/changed SNO acrylic provenance')
+    if v5:
+        require(provenance.get('optics') == OPTICS_PROVENANCE, 'Missing/changed optics provenance')
+        require(provenance.get('v5_layers') == V5_LAYERS, 'Missing/changed v5 layer provenance')
+    if v4:
         require(provenance.get('lens') == LENS_PROVENANCE, 'Missing/changed per-lens provenance')
         require(provenance.get('v4_layers') == V4_LAYERS, 'Missing/changed v4 layer provenance')
     rows = matrix.get('contributions', [])
@@ -290,25 +321,29 @@ def validate_matrix(matrix, *, historical=False):
         require(key in expected, 'Unsupported component isotope')
         require(key not in seen and row.get('id') == '_'.join(key), 'Duplicate or malformed contribution ID')
         seen.add(key)
-        require(positive(row.get('activity')), 'Activity must be finite and positive; omit x entries')
+        scenario = v5 and component in SCENARIO_COMPONENTS
+        if scenario:
+            require('activity' not in row, 'Scenario activities must not be fixed in the matrix')
+        else:
+            require(positive(row.get('activity')), 'Activity must be finite and positive; omit x entries')
         require(row.get('activity_unit') == ('Bq/piece' if component == 'Resistors' or v4 and component == 'Lens' else 'Bq/kg'), 'Wrong activity unit')
-        require(row.get('activity_basis') == ('reference-physical-lens-per-piece' if v4 and component == 'Lens' else
+        require(row.get('activity_basis') == ('scenario' if scenario else 'reference-physical-lens-per-piece' if v4 and component == 'Lens' else
                 'separate-material-assay' if material in ASSAYS else
                 'upper-limit-used-as-value' if material in ('Acrylic', 'SNOAcrylic') else
                 'conservative-old-K-proxy' if material == 'RadiopurePMMA' and isotope == 'K40' else
                 'measured-solid-pmma-conservative-replicate' if material == 'RadiopurePMMA' else
                 'effective-completed-component-per-piece' if material == 'CompletedMBNLResistor' else 'table-value'), 'Wrong activity interpretation')
-        expected_activity = (LENS_ACTIVITIES[isotope] if v4 and component == 'Lens'
+        expected_activity = (None if scenario else LENS_ACTIVITIES[isotope] if v4 and component == 'Lens'
                              else GEM_ACTIVITIES[isotope] if material == 'SNOAcrylic'
                              else assay_activity(isotope, ASSAYS[material][isotope][0]) if material in ASSAYS
                              else PMMA_ACTIVITIES[isotope] if material == 'RadiopurePMMA'
                              else resistor_activity(isotope) if material == 'CompletedMBNLResistor'
                              else RETAINED_ACTIVITIES[material].get(isotope))
-        if v4 and material == 'SNOAcrylic':
+        if (v4 or v5) and material == 'SNOAcrylic':
             require(row.get('provenance') == GEM_PROVENANCE['source'], 'Wrong SNO acrylic source')
         if v4 and component == 'Lens':
             require(row.get('provenance') == LENS_PROVENANCE['source'], 'Wrong lens source')
-        require(expected_activity is not None and row['activity'] == expected_activity, 'Wrong nominal assay activity')
+        require(scenario or expected_activity is not None and row['activity'] == expected_activity, 'Wrong nominal assay activity')
         require(row.get('full_chain') is True, 'Chain transport must be enabled, including split segments')
         stop = row.get('stop_before')
         expected_stop = {'U238': 'Ra226', 'Th232': 'Th228'}.get(isotope) if v1 and component == 'Resistors' else None
@@ -359,9 +394,9 @@ def read_quantities(path, *, layout, model, geometry_hash, gas_bkg=False):
                           'source-policy': 'uniform-volume-v1', 'geometry-hash': geometry_hash}.items():
         require(headers.get(key) == expected, f'Quantities {key} mismatch')
     require(headers.get('provenance'), 'Missing constructed quantities provenance')
-    components = V4_COMPONENTS if model == 'cygno-copper-cathode-v4' else COMPONENTS
+    components = MODEL_COMPONENTS.get(model, COMPONENTS)
     if gas_bkg:
-        require(model == 'cygno-copper-cathode-v4', 'Gas quantities require v4')
+        require(model in MODEL_COMPONENTS, 'Gas quantities require v4 or v5')
         components = components | {'Gas': ('CYGNO_gas', 'Gas')}
     result = {}
     for row in csv.DictReader((line for line in lines if not line.startswith('#')), delimiter='\t'):
@@ -375,12 +410,13 @@ def read_quantities(path, *, layout, model, geometry_hash, gas_bkg=False):
             require(math.isclose(float(row['density_g_cm3']), .0015273872, rel_tol=1e-12) and
                     math.isclose(mass, float(row['volume_mm3'])*1e-6*.0015273872, rel_tol=1e-12),
                     'Gas mixture density/mass mismatch')
-        if model in ('cygno-acrylic-v3', 'cygno-copper-cathode-v4') and component in ('GEMsPolyimide', 'CathodesPolyimide'):
+        if model != 'cygno-300elj-v2' and component in ('GEMsPolyimide', 'CathodesPolyimide'):
             require(row['geometry_material'] == 'PMMA', 'Acrylic core transport must be PMMA')
-        if model == 'cygno-copper-cathode-v4' and component == 'Cathode':
-            require(row['geometry_material'] == 'G4_Cu', 'v4 cathode transport must be copper')
-        if model == 'cygno-copper-cathode-v4' and component == 'Vessel':
-            require(row['geometry_material'] == 'G4_Cu', 'v4 vessel transport must be copper')
+        if model in MODEL_COMPONENTS and component in ('Cathode', 'Vessel', 'LensBarrel'):
+            require(row['geometry_material'] == 'G4_Cu', component+' transport must be copper')
+        if component in SCENARIO_COMPONENTS:
+            require(row['geometry_material'] == {'LensSilica': 'LensFusedSilica', 'LensPC': 'G4_POLYCARBONATE'}.get(component, 'PMMA'),
+                    'Wrong optics material: '+component)
         result[component] = dict(mass_kg=mass, pieces=pieces, geometry_material=row['geometry_material'])
     require(result.keys() == components.keys(), 'Incomplete constructed quantities')
     return result

@@ -89,7 +89,7 @@ def run(args):
         log=rt.invoke([simulation,probe/'probe.mac',*options],probe,'environment',120)
         check_model(log,cfg)
         env,radius,geometry_hash=environment(log)
-        require(env['source_hash']==rt.compiled_source_hash() and env['geometry_hash']==rt.digest(REPO/'common/DetectorGeometry.hh') and
+        require(env['source_hash']==rt.compiled_source_hash() and env['geometry_hash']==rt.geometry_hash() and
                 geometry_hash==rt.digest(REPO/'common/ExternalGeometry.hh'), 'Stale binary; rebuild')
         identity=dict(config=cfg,environment=env,source_radius_mm=radius,external_geometry_hash=geometry_hash,
                       executable_sha256=rt.digest(simulation),source=rt.source_state(),datasets=rt.dataset_state(env))
@@ -145,7 +145,7 @@ def main():
     p.add_argument('--build',type=Path);p.add_argument('--output',type=Path)
     p.add_argument('--primaries',type=int);p.add_argument('--seed',type=int)
     p.add_argument('--shield',choices=SHIELDS,help='Override config shield (supplied configs: water-tank)')
-    p.add_argument('--model',choices=MODELS,help='Override config detector model (supplied configs: cygno-copper-cathode-v4)')
+    p.add_argument('--model',choices=MODELS,help='Override config detector model (supplied configs: cygno-optics-v5)')
     p.add_argument('--output-mode',choices=('raw','compact','both'))
     p.add_argument('--retry-failed',action='store_true');p.add_argument('--dry-run',action='store_true')
     try:return run(p.parse_args())

@@ -15,7 +15,7 @@ if __package__ in (None, ''):
 from study.source_matrix import read_matrix, read_quantities, quantity_for, decay_commands, require, LAYOUTS
 from legacy.study.combined.root_io import inspect_raw, inspect_processed, export_spectra
 
-from study.runtime import (REPO, ENV_KEYS, RDM_COMMAND, RDM_SECONDS, LIMITATIONS,
+from study.runtime import (REPO, geometry_hash, ENV_KEYS, RDM_COMMAND, RDM_SECONDS, LIMITATIONS,
     digest, object_digest, save, read, compiled_source_hash, source_state, load_config,
     validate_counts, seeds_for, macro_for, invoke, parse_environment, dataset_state,
     locked, artifacts, check_artifacts)
@@ -171,7 +171,7 @@ def run(args):
         require(math.isclose(float(environment['radioactive_decay_time_threshold_s']), RDM_SECONDS, rel_tol=1e-12),
                 'Effective radioactive-decay threshold differs from the study setting')
         require(environment['source_hash'] == compiled_source_hash(), 'Stale build: compiled source fingerprint differs; rebuild')
-        require(environment['geometry_hash'] == digest(REPO/'common/DetectorGeometry.hh'), 'Stale geometry build')
+        require(environment['geometry_hash'] == geometry_hash(), 'Stale geometry build')
         import ROOT
         identity = dict(config=config, matrix=matrix, source=source_state(),
                         build_tools={key: dict(path=value, sha256=digest(value)) for key, value in tools.items()},

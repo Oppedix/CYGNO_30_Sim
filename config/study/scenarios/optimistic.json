@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "scenario_id": "optimistic",
+  "detector_model": "cygno-optics-v5",
+  "description": "Purest published assays; polycarbonate is an assumption",
+  "activities": {
+    "LensSilica_U238": {
+      "activity_Bq_kg": 1.86e-05,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value; secular equilibrium assumed",
+      "source": "Heraeus quartz, NAA, arXiv:1805.11142v2 Table 6.1"
+    },
+    "LensSilica_Th232": {
+      "activity_Bq_kg": 9.338e-07,
+      "upper_limit": true,
+      "uncertainty_Bq_kg": null,
+      "basis": "upper limit used as value; secular equilibrium assumed",
+      "source": "Heraeus quartz, NAA, arXiv:1805.11142v2 Table 6.1"
+    },
+    "LensSilica_K40": {
+      "activity_Bq_kg": 1.6775e-05,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": 1.22e-06,
+      "basis": "measured",
+      "source": "Heraeus quartz, NAA, arXiv:1805.11142v2 Table 6.1"
+    },
+    "LensPMMA_U238": {
+      "activity_Bq_kg": 9.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "LensPMMA_Th232": {
+      "activity_Bq_kg": 5.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "LensPMMA_K40": {
+      "activity_Bq_kg": 7.12e-05,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "proxy, not measured",
+      "source": "retained thesis Table 7.1 Acrylic"
+    },
+    "LensPC_U238": {
+      "activity_Bq_kg": 9.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "ASSUMPTION: PMMA value used, no ultra-pure polycarbonate assay found; PMMA value is measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "LensPC_Th232": {
+      "activity_Bq_kg": 5.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "ASSUMPTION: PMMA value used, no ultra-pure polycarbonate assay found; PMMA value is measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "LensPC_K40": {
+      "activity_Bq_kg": 7.12e-05,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "ASSUMPTION: PMMA value used, no ultra-pure polycarbonate assay found; PMMA value is proxy, not measured",
+      "source": "retained thesis Table 7.1 Acrylic"
+    },
+    "Windows_U238": {
+      "activity_Bq_kg": 9.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "Windows_Th232": {
+      "activity_Bq_kg": 5.05e-06,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "measured; secular equilibrium assumed",
+      "source": "UVT acrylic, Reynolds Polymer, ICP-MS, NIM A 943 (2019) 162443 Table 1"
+    },
+    "Windows_K40": {
+      "activity_Bq_kg": 7.12e-05,
+      "upper_limit": false,
+      "uncertainty_Bq_kg": null,
+      "basis": "proxy, not measured",
+      "source": "retained thesis Table 7.1 Acrylic"
+    }
+  }
+}

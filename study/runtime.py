@@ -39,6 +39,12 @@ def digest(path):
         return checksum.hexdigest()
 
 
+def geometry_hash():
+    """Detector and lens headers together, as compiled by CMakeLists.txt."""
+    return hashlib.sha256(''.join(digest(REPO/'common'/name) for name in
+        ('DetectorGeometry.hh', 'LensPrescription.hh')).encode()).hexdigest()
+
+
 def object_digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
 

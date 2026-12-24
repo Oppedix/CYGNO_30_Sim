@@ -48,7 +48,7 @@ done
 if [[ $PARTICLE == internal ]]; then
   # Exit 0 only for a complete campaign: --archive refuses a partial one, and a failed decay preflight exits 1.
   "$PY" runtime/source/study/simulate.py \
-    --config runtime/source/config/study/cygno-11x7-v4.json --build runtime/build --output "$SAMPLE" \
+    --config runtime/source/config/study/cygno-11x7-v5.json --build runtime/build --output "$SAMPLE" \
     --primaries "$EVENTS" --jobs "$CPUS" --output-mode compact --archive
   sha256sum -c "$SAMPLE.tar.gz.sha256"
   size=$(( $(wc -c < "$SAMPLE.tar.gz") ))

@@ -16,7 +16,7 @@ import time
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from study import runtime as rt
-from study.source_matrix import read_matrix, read_quantities, require, validate_matrix_model, MATRIX_MODELS, with_gas_backgrounds, GAS_PROVENANCE
+from study.source_matrix import read_matrix, read_quantities, require, validate_matrix_model, MATRIX_MODELS, with_gas_backgrounds, GAS_PROVENANCE, GAS_MATRICES
 
 
 def needs_attempt(previous, retry):
@@ -178,8 +178,8 @@ def run(args):
     if args.gas_bkg == 'yes':
         matrix = with_gas_backgrounds(matrix)
         config['gas_bkg'] = 'yes'
-    require((matrix['matrix_id'] == 'cygno-radioassay-v4-gas-v1') == (args.gas_bkg == 'yes'),
-            'Gas matrix requires --gas-bkg yes with the base v4 matrix')
+    require((matrix['matrix_id'] in GAS_MATRICES.values()) == (args.gas_bkg == 'yes'),
+            'Gas matrix requires --gas-bkg yes with the base v4 or v5 matrix')
     validate_matrix_model(matrix, config['model'])
     selected = set(args.only or [r['id'] for r in matrix['contributions']])
     require(selected <= {r['id'] for r in matrix['contributions']}, 'Unknown --only contribution')
@@ -214,7 +214,7 @@ def run(args):
         require(math.isclose(float(environment['radioactive_decay_time_threshold_s']), rt.RDM_SECONDS, rel_tol=1e-12),
                 'Incorrect effective radioactive-decay threshold')
         require(environment['source_hash'] == rt.compiled_source_hash(), 'Stale compiled source; rebuild')
-        require(environment['geometry_hash'] == rt.digest(rt.REPO/'common/DetectorGeometry.hh'), 'Stale geometry build')
+        require(environment['geometry_hash'] == rt.geometry_hash(), 'Stale geometry build')
         identity = dict(config=config, matrix=matrix, source=rt.source_state(),
             build_tools={k: dict(path=str(v), sha256=rt.digest(v)) for k, v in tools.items()},
             cmake_cache_sha256=rt.digest(build/'CMakeCache.txt'), effective_environment=environment,
@@ -301,7 +301,7 @@ def parser():
     p.add_argument('--config', type=Path, default=rt.REPO/'config/study/samuele.json')
     p.add_argument('--matrix', type=Path, help='Defaults to the matrix matching the configured transport model')
     p.add_argument('--gas-bkg', choices=('yes', 'no'), default='no',
-                   help='Add optimistic C14 and Rn222 gas backgrounds to v4; new campaign required (default: no)')
+                   help='Add optimistic C14 and Rn222 gas backgrounds to v4 or v5; new campaign required (default: no)')
     p.add_argument('--build', type=Path, help='Directory containing rdecay01 and geometry_quantities')
     p.add_argument('--output', type=Path, help='Campaign directory outside the checkout')
     p.add_argument('--primaries', type=int, help='Primaries per contribution; default canonical target 10000000')

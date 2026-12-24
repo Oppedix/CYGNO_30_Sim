@@ -8,7 +8,7 @@ from study.source_matrix import require, LAYOUTS
 REPO = rt.REPO
 PHYSICS = 'QGSP_BIC_HP_EMZ'
 SHIELDS = ('water-tank','copper20','none')  # first is the rdecay01 external default
-MODELS = ('cygno-copper-cathode-v4','cygno-acrylic-v3','cygno-300elj-v2')
+MODELS = ('cygno-optics-v5','cygno-copper-cathode-v4','cygno-acrylic-v3','cygno-300elj-v2')
 FIELDS = {'schema_version','mode','model','id','layout','shield','output_mode','primaries','seed',
           'timeout_seconds','scientific_status','particle','hall','flux_cm2_s','flux_convention',
           'energy_edges_MeV','bin_probabilities','shape_assumption','reference'}

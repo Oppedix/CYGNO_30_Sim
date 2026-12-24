@@ -2,7 +2,7 @@
 import math
 from pathlib import Path, PurePosixPath
 from study import runtime as rt
-from study.source_matrix import require, read_matrix, read_quantities, LAYOUT_MODULE_COUNTS, validate_matrix_model
+from study.source_matrix import require, read_matrix, read_quantities, LAYOUT_MODULE_COUNTS, validate_matrix_model, GAS_MATRICES
 
 
 def inside(root, name):
@@ -31,7 +31,7 @@ def validate_snapshots(output, campaign):
             require(rt.digest(inside(output/'source', name)) == checksum, 'Source snapshot mismatch: '+name)
     cfg, env = identity['config'], identity['effective_environment']
     require(cfg.get('gas_bkg', 'no') in ('yes', 'no') and
-            (cfg.get('gas_bkg', 'no') == 'yes') == (identity['matrix']['matrix_id'] == 'cygno-radioassay-v4-gas-v1'),
+            (cfg.get('gas_bkg', 'no') == 'yes') == (identity['matrix']['matrix_id'] in GAS_MATRICES.values()),
             'Gas flag/matrix identity mismatch')
     quantities = read_quantities(output/'quantities.tsv', layout=cfg['layout'], model=cfg['model'],
                                  geometry_hash=env['geometry_hash'], gas_bkg=cfg.get('gas_bkg') == 'yes')
@@ -84,7 +84,7 @@ def validate_job(output, row, campaign):
     receipt = rt.read(attempt/'simulation.command.json')
     require(receipt.get('returncode') == 0 and not receipt.get('timed_out') and not receipt.get('interrupted'),
             'Incomplete simulation receipt')
-    if config['model'] in ('cygno-acrylic-v3', 'cygno-copper-cathode-v4'):
+    if config['model'] != 'cygno-300elj-v2':
         command = receipt['command']
         require(command.count('--model') == 1 and command.index('--model')+1 < len(command) and
                 command[command.index('--model')+1] == config['model'], 'Transport model receipt mismatch')
