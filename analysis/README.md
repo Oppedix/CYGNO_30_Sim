@@ -24,7 +24,7 @@ in the tests as an independent check of the ROOT analyzer. The programs you star
 | `common/model.py` | the group object that all readers give |
 | `raw/preprocess.py` | the only Python version of the grouping rules |
 | `common/spectra.py` | energy, fiducial cut, windows, bins |
-| `common/topology.py` | cuts 3 and 4; used only by tests |
+| `common/topology.py` | cut 3; used only by tests |
 | `common/normalization.py` | scale of each contribution |
 | `common/reporting.py` | tables and figures, with the published numbers of the thesis |
 

@@ -37,10 +37,10 @@ def group(event=0, x=0., time=0., energy=.02, particle='e-', extra=()):
 
 def cases():
     """A--M plus zero-active, stored-first, partner-zero and Euclidean checks."""
-    yes, multi, veto, outside = (True,)*4, (True,True,False,False), (True,True,True,False), (True,False,False,False)
+    yes, veto, outside, not_er = (True,)*3, (True,True,False), (True,False,False), (False,)*3
     return [
         ('A', [group()], [yes]),
-        ('B', [group(extra=[(1,GroupVolume(.01,20,0,0,0))])], [multi]),
+        ('B', [group(extra=[(1,GroupVolume(.01,20,0,0,0))])], [yes]),
         ('C', [group(extra=[(1,GroupVolume(0,20,0,0,0))])], [yes]),
         ('D', [group(),group(x=20)], [veto,veto]),
         ('E', [group(),group(x=9)], [yes,yes]),
@@ -50,11 +50,14 @@ def cases():
         ('I', [group(event=0),group(event=1,x=20)], [yes,yes]),
         ('J', [group(time=100),group(x=20,time=10000)], [yes,yes]),
         ('K', [group(),group(x=40)], [veto,outside]),
-        ('L', [group(),group(extra=[(1,GroupVolume(.01,20,0,0,0))])], [veto,multi]),
+        ('L', [group(),group(extra=[(1,GroupVolume(.01,20,0,0,0))])], [veto,yes]),  # partner beside one site of a crossing group
         ('M', [group(),group(x=20,particle='alpha'),group(x=20,particle='gamma')],
-         [yes,(False,)*4,(False,)*4]),
-        ('zero_active', [group(energy=0)], [multi]),
-        # Historical fiducial uses first stored volume; candidate uses sole ACTIVE volume.
+         [yes,not_er,not_er]),
+        ('zero_active', [group(energy=0),group(x=20)], [yes,yes]),
+        ('crossing', [group(extra=[(1,GroupVolume(.01,20,0,0,0))]),group(x=-20)], [veto,veto]),
+        # Prompt only with the second site, but separated from both.
+        ('crossing_time', [group(extra=[(1,GroupVolume(.01,20,0,0,5))]),group(x=-20,time=5)], [veto,veto]),
+        # Historical fiducial uses first stored volume; the candidate's sites are its ACTIVE volumes.
         ('first_zero', [group(energy=0,extra=[(1,GroupVolume(.01,20,0,0,0))]),group()], [veto,veto]),
         ('zero_partner', [group(),group(x=40,energy=0)], [yes,outside]),
         ('positron', [group(),group(x=20,particle='e+')], [veto,veto]),
@@ -90,8 +93,8 @@ def synthetic_groups():
 
 
 def oracle(groups, geom, coincidence=1.):
-    counts = np.zeros((4,6),dtype=np.int64)
-    hist = np.zeros((4,902),dtype=np.int64)
+    counts = np.zeros((len(SELECTIONS),6),dtype=np.int64)
+    hist = np.zeros((len(SELECTIONS),902),dtype=np.int64)
     for g, selected in selection_decisions(groups,geom,coincidence):
         energy = group_energy(g)
         for cut, accepted in enumerate(selected):
@@ -218,8 +221,8 @@ class CppTopologyTests(unittest.TestCase):
         self.run_analysis(campaign,before,binary=self.baseline)
         self.run_analysis(campaign,after)
         self.check_baseline(before,after)
-        self.assertEqual(len(list((after/'figures').rglob('*.png'))),10)
-        self.assertEqual(len(list((after/'figures').rglob('*.pdf'))),10)
+        self.assertEqual(len(list((after/'figures').rglob('*.png'))),8)
+        self.assertEqual(len(list((after/'figures').rglob('*.pdf'))),8)
 
     def test_stack_order_by_displayed_annual_contribution(self):
         source=self.root/'stack_order.cpp'
@@ -242,7 +245,7 @@ int main() {
         {{1,3,4,0,2}, {1,3,4,2,0}, {0,1,3,4,2}},
         {{0,1,2,3,4}, {0,1,2,3,4}, {0,1,3,4,2}}
     };
-    for (int cut=0; cut<selectionCount; ++cut) {
+    for (int cut=0; cut<4; ++cut) {
         std::vector<std::unique_ptr<TH1D>> spectra, originals;
         for (int c=0; c<5; ++c) {
             auto h=std::make_unique<TH1D>(categories[c].c_str(),"",3,edges);
@@ -507,22 +510,22 @@ int main() {
         self.assertEqual(snapshots,{p:p.read_bytes() for p in snapshots})
 
     def check_output(self, output, expected, coincidence):
-        for name in ('figure7.5','figure7.6','figure_multivolume_veto','figure_multisite_veto'):
+        for name in ('figure7.5','figure7.6','figure_multisite_veto'):
             for ext in ('png','pdf'): self.assertGreater((output/(name+'.'+ext)).stat().st_size,100)
         report=(output/'cutflow.md').read_text()
         # Split only main headings, since subsection headings have three hashes.
-        stages=[s for s in report.split('\n## ') if s[:1] in '1234' and s[:1]]
-        self.assertEqual(len(stages),4)
+        stages=[s for s in report.split('\n## ') if s[:1] in '123' and s[:1]]
+        self.assertEqual(len(stages),len(SELECTIONS))
         with uproot.open(output/'analysis.root') as f:
             self.assertEqual(f['provenance/CoincidenceWindow_ns'].member('fVal'),coincidence)
             self.assertEqual(f['provenance/MultisiteDistance_mm'].member('fVal'),10.)
             new=f['SelectionEnergyWindows'].arrays(library='np'); old=f['ExactEnergyWindows'].arrays(library='np')
             normalization=f['Normalization'].arrays(library='np')
-            self.assertEqual(len(new['Count']),len(expected)*4*6);self.assertEqual(len(old['Count']),len(expected)*2*6)
+            self.assertEqual(len(new['Count']),len(expected)*len(SELECTIONS)*6);self.assertEqual(len(old['Count']),len(expected)*2*6)
             categories=CATEGORIES + (('Windows','Lens Barrels') if any(row['component']=='Windows' for row,*_ in expected) else ()
                 ) + (('Gas C14','Gas Rn222') if any(row['component']=='Gas' for row,*_ in expected) else ())
-            rates=np.zeros((4,len(categories))); raw_counts=np.zeros_like(rates)
-            hist=np.zeros((4,len(categories),902)); variance=np.zeros_like(hist)
+            rates=np.zeros((len(SELECTIONS),len(categories))); raw_counts=np.zeros_like(rates)
+            hist=np.zeros((len(SELECTIONS),len(categories),902)); variance=np.zeros_like(hist)
             for row,scale,counts,bins in expected:
                 mask=normalization['Contribution']==row['id']
                 self.assertEqual(normalization['Scale'][mask].tolist(),[scale])
@@ -567,7 +570,7 @@ int main() {
 
     def check_baseline(self,before,after,compare_figures=True):
         if compare_figures:
-            for name in ('figure7.5.png','figure7.6.png','figure_multivolume_veto.png','figure_multisite_veto.png'):
+            for name in ('figure7.5.png','figure7.6.png','figure_multisite_veto.png'):
                 self.assertEqual((before/name).read_bytes(),(after/name).read_bytes(),name)
         with uproot.open(before/'analysis.root') as old,uproot.open(after/'analysis.root') as new:
             self.assertEqual(old.keys(recursive=True,cycle=False),new.keys(recursive=True,cycle=False))

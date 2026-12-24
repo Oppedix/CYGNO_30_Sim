@@ -27,15 +27,15 @@ CONFIG=rt.REPO/'external/config/hall-c-gamma-2026-proxy.json'
 PRIMARIES=6
 # Gas copy i is centred at x=600*i in the fixture geometry (500 x 800 x 500 mm), so the
 # 20 mm fiducial box of copy i is |x-600*i| <= 230 mm.
-# Per selection (all windows 10<E<=400 keV): no cut 5, fiducial 4, single volume 3, prompt single site 1.
+# Per selection (all windows 10<E<=400 keV): no cut 5, fiducial 4, prompt single site 2.
 def records(shift=0.):
     rows=[(0,1,'gamma','',0,0.,0.),          # ignored: only e-/e+/alpha steps form groups
-          (0,2,'e-','compt',0,.050,0.),        # group: fiducial, single volume ...
+          (0,2,'e-','compt',0,.050,0.),        # group: fiducial ...
           (0,3,'e-','phot',1,.200,700.),       # ... but this prompt group 700 mm away vetoes both at the last cut
           (1,1,'e-','eIoni',0,.300,240.),      # first position outside the fiducial box
           (2,1,'neutron','',0,0.,0.),
           (2,2,'F19','hadElastic',0,.004,0.),  # nuclear recoil: never a compact group
-          (3,1,'e-','compt',0,.100,0.),        # one group in two gas volumes
+          (3,1,'e-','compt',0,.100,0.),        # one group in two gas volumes: survives every selection
           (3,1,'e-','compt',1,.100,600.),
           (5,1,'e-','phot',2,.080,1200.+shift)]  # survives every selection; event 4 is empty
     return [dict(EventNumber=e,ParticleID=t,ParticleName=p,ParentID=0,ParticleTag={'e-':0,'e+':1,'gamma':2,'alpha':3}.get(p,-1),
@@ -271,7 +271,7 @@ def assert_native_matches_python(test,native,python):
 
 
 def final_count(selections):
-    return int(selections['Count'][(selections['Selection']==SELECTIONS[3]) & (selections['Window']=='all')].sum())
+    return int(selections['Count'][(selections['Selection']==SELECTIONS[-1]) & (selections['Window']=='all')].sum())
 
 
 @unittest.skipUnless(shutil.which('root-config'),'ROOT is not installed')
@@ -298,8 +298,8 @@ class ExternalRootTests(unittest.TestCase):
                 result=self.native(root/'campaign',root/'cpp')
                 self.assertEqual(result.returncode,0,result.stderr)
                 selections=assert_native_matches_python(self,root/'cpp',root/'python')
-                self.assertEqual(final_count(selections),1)
-                for name in ('figure7.5','figure7.6','figure_multivolume_veto','figure_multisite_veto'):
+                self.assertEqual(final_count(selections),2)
+                for name in ('figure7.5','figure7.6','figure_multisite_veto'):
                     for ext in ('png','pdf'):self.assertGreater((root/'cpp'/(name+'.'+ext)).stat().st_size,0)
                 summary=(root/'cpp/summary.txt').read_text()
                 self.assertIn('incident_rate_s * 31536000 / generated primaries',summary)

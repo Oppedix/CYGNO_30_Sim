@@ -5,7 +5,7 @@ the [analyzer guide](../analysis/common_c++/README.md). Internal and external ca
 the same way.
 
 The result is the rate of **electron-like groups** in the gas, in counts per year and in counts per keV
-per year, after four cuts applied one after the other.
+per year, after three cuts applied one after the other.
 
 ## Groups
 
@@ -34,22 +34,38 @@ followed, which need not be the parent.
 |---|---|---|
 | 1 | `no_cut` | always |
 | 2 | `fiducial_20mm` | its first position is at least 20 mm inside its gas volume, in X, Y and Z |
-| 3 | `fiducial_20mm_single_volume` | also, it leaves energy in exactly one gas volume |
-| 4 | `fiducial_20mm_single_volume_prompt_single_site` | also, no other e−/e+ group of the same event is near in time and far in space: within **1 ns** and more than **10 mm** away |
+| 3 | `fiducial_20mm_prompt_single_site` | also, no other e−/e+ group of the same event is near in time and far in space: within **1 ns** and more than **10 mm** away |
 
-- Cuts 1 and 2 are those of the thesis (Figures 7.5 and 7.6). Cuts 3 and 4 are ours.
+- Cuts 1 and 2 are those of the thesis (Figures 7.5 and 7.6). Cut 3, the coincidence cut, is ours.
 - For cut 2 only the first position in the first gas volume counts. Exactly 20 mm passes.
-- For cut 4 the other group may be anywhere in the gas, inside or outside the fiducial volume. Exactly
+- For cut 3 the other group may be anywhere in the gas, inside or outside the fiducial volume. Exactly
   10 mm passes. Different events are never compared.
+- A group that touches several gas volumes has one position in each. The other group must be more than 10 mm from all of them.
 - 1 ns is the default. **Our production results use 10,000 ns** (`--coincidence-ns 10000`), for internal and external:
   use the same value to compare with them.
-- Cut 4 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
+- Cut 3 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
+- Until 24 December 2026 there was one more cut: the group had to stay in a single gas volume. It was removed because its
+  signal loss depends strongly on the energy (below). Final rates made with it cannot be compared with the present ones.
 
-**Limits of cuts 3 and 4.** 1 ns and 10 mm are assumptions for a feasibility study, not the
-resolution of the detector. In U238 and Th232 chains cut 4 [rejects about 1% too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
+**Limits of cut 3.** 1 ns and 10 mm are assumptions for a feasibility study, not the
+resolution of the detector. In U238 and Th232 chains the cut [rejects about 1% too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
 Coincidences between independent decays are neglected, because we expect a low rate. Two separate deposits that end up in the same group and the same gas volume
-cannot be told apart. A real electron from a solar neutrino may also cross two volumes, so both
-cuts must be tested on the signal too.
+cannot be told apart. An electron that crosses two modules counts as one group: this assumes that the
+reconstruction joins its two tracks, otherwise the real cut would reject it.
+
+### Signal loss
+
+Cut 2 keeps 80.4% of the gas. The rest was measured with single electrons released uniformly in the v5 gas (52,000 per energy,
+26 directions, 10,000 ns), as a share of those that pass cut 2:
+
+| Electron energy (keV) | 25 | 50 | 100 | 200 | 300 | 400 | 600 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Lost to cut 3 | 0.2% | 1.7% | 4.4% | 4.0% | 3.6% | 3.3% | 3.8% |
+| Lost to the removed single-volume cut | 0% | 0% | 0% | 2.4% | 12% | 26% | 52% |
+
+About 90% of the loss to cut 3 comes from how groups are built, not from a second deposit. An atomic X-ray or a bremsstrahlung
+photon is absorbed in the gas and starts a new group, which also takes secondary electrons of the original track. A real
+detector would see one track there, so the real loss should be smaller.
 
 ## Energy windows and histograms
 

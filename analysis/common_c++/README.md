@@ -58,7 +58,7 @@ An external campaign or join:
 | `CAMPAIGN` | directory of a **complete, unpacked** campaign; internal: `compact` only, external: `compact` or `both` |
 | `NEW_OUTPUT` | a directory that does not exist yet, outside the campaign |
 | `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models |
-| `--coincidence-ns VALUE` | time window of [cut 4](../../docs/ANALYSIS.md#cuts); default 1 ns, our production results use 10000 |
+| `--coincidence-ns VALUE` | time window of [cut 3](../../docs/ANALYSIS.md#cuts); default 1 ns, our production results use 10000 |
 
 The campaign is not changed. Exit code 0 is success, 1 is an error with a message. The output is
 first written to `NEW_OUTPUT.partial` and renamed at the end; after a failure, delete that
@@ -74,9 +74,8 @@ window contributions change.
 | `cutflow.md` | **start here**: counts, rates and efficiencies after each cut, per contribution and category, for all energies. The last table adds E > 10 keV and 10–400 keV |
 | `figure7.5` | spectrum without cuts |
 | `figure7.6` | after the 20 mm fiducial cut |
-| `figure_multivolume_veto` | after the single-volume cut |
-| `figure_multisite_veto` | after all cuts |
-| `figures/stacks/` | the same four, zoomed to 0–100 keV and 100–2000 keV |
+| `figure_multisite_veto` | after all cuts, with the coincidence cut |
+| `figures/stacks/` | the same three, zoomed to 0–100 keV and 100–2000 keV |
 | `figures/overlays/` | total before and after the cuts |
 | `summary.txt` | everything used: input files, activities, quantities, scales, all windows |
 | `analysis.root` | histograms and trees, see below |
@@ -91,7 +90,7 @@ For categories and totals they are ratios of rates.
 ## Inside `analysis.root`
 
 ```text
-no_cut/                       the same three things for each of the 4 cuts
+no_cut/                       the same for each of the 3 cuts
   categories/<category>       spectrum, counts / keV / year
   total                       sum of the categories
 contributions/<contribution>/ raw_no_cut, raw_fiducial_20mm, …: simulated counts, not scaled

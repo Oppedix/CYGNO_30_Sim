@@ -59,13 +59,11 @@ std::vector<std::string> categories = {
     "Camera Lenses", "Vessel", "Camera Sensors", "Cathodes", "Resistors", "GEMs", "Field Cage"};
 const std::array<const char*, 6> windows = {
     "all", "gt10", "gt10_le400", "underflow", "in_range", "overflow"};
-constexpr int selectionCount = 4;
+constexpr int selectionCount = 3;
 const std::array<const char*, selectionCount> selections = {
-    "no_cut", "fiducial_20mm", "fiducial_20mm_single_volume",
-    "fiducial_20mm_single_volume_prompt_single_site"};
+    "no_cut", "fiducial_20mm", "fiducial_20mm_prompt_single_site"};
 const std::array<const char*, selectionCount> stageTitles = {
-    "No cut", "20 mm fiducial", "Fiducial + multi-volume veto",
-    "Fiducial + multi-volume + prompt spatial multi-site veto"};
+    "No cut", "20 mm fiducial", "Fiducial + prompt spatial multi-site veto"};
 // Feasibility assumptions, not a complete CYGNO timing/reconstruction model.
 struct TopologyParameters {
     double coincidenceNs = 1.; // Explicit default; can be overridden on the command line.
@@ -262,7 +260,7 @@ void exportOverlay(const fs::path& stem, const TH1D& initial, const TH1D& final,
     TLegend legend(.49,.72,.95,.86);
     legend.SetBorderSize(0); legend.SetFillStyle(0); legend.SetTextSize(.028);
     legend.AddEntry(first.get(),initialLabel,"l");
-    legend.AddEntry(last.get(),"Final: fiducial + single volume + prompt single site","l");
+    legend.AddEntry(last.get(),"Final: fiducial + prompt single site","l");
     legend.Draw();
     saveFigure(canvas,stem);
 }
@@ -280,33 +278,35 @@ struct ERGroup {
 };
 
 // Only other ER groups in THIS Geant4 event can veto a candidate. A partner
-// need not be fiducial or single-volume. No process/track/ancestry labels enter.
+// need not be fiducial. No process/track/ancestry labels enter.
+// A candidate may touch several volumes: a partner site next to ANY of its sites
+// is not separated from it. A candidate without active sites cannot be vetoed.
 // Compact cannot resolve two sites compressed into the same group AND volume.
+bool separatedPartner(const ERGroup& candidate, const Site& partner, const TopologyParameters& parameters) {
+    bool prompt = false;
+    for (const auto& site : candidate.activeSites) {
+        const double dx = site.x - partner.x;
+        const double dy = site.y - partner.y;
+        const double dz = site.z - partner.z;
+        if (!(std::sqrt(dx * dx + dy * dy + dz * dz) > parameters.distanceMm)) return false;
+        prompt |= std::abs(site.timeNs - partner.timeNs) <= parameters.coincidenceNs;
+    }
+    return prompt;
+}
 void fillEvent(const std::vector<ERGroup>& eventGroups, Contribution& result,
                const TopologyParameters& parameters) {
     for (size_t i = 0; i < eventGroups.size(); ++i) {
         const auto& candidate = eventGroups[i];
-        const bool singleVolume = candidate.fiducial && candidate.activeSites.size() == 1;
-        bool promptSingleSite = singleVolume;
-        if (singleVolume) {
-            const auto& first = candidate.activeSites.front();
-            for (size_t j = 0; j < eventGroups.size() && promptSingleSite; ++j) {
-                if (i == j) continue; // A group's own sites never serve as partners.
-                for (const auto& partner : eventGroups[j].activeSites) {
-                    const double dt = std::abs(first.timeNs - partner.timeNs);
-                    const double dx = first.x - partner.x;
-                    const double dy = first.y - partner.y;
-                    const double dz = first.z - partner.z;
-                    const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-                    if (dt <= parameters.coincidenceNs && distance > parameters.distanceMm) {
-                        promptSingleSite = false;
-                        break;
-                    }
+        bool promptSingleSite = candidate.fiducial;
+        for (size_t j = 0; j < eventGroups.size() && promptSingleSite; ++j) {
+            if (i == j) continue; // A group's own sites never serve as partners.
+            for (const auto& partner : eventGroups[j].activeSites)
+                if (separatedPartner(candidate, partner, parameters)) {
+                    promptSingleSite = false;
+                    break;
                 }
-            }
         }
-        const std::array<bool, selectionCount> selected = {
-            true, candidate.fiducial, singleVolume, promptSingleSite};
+        const std::array<bool, selectionCount> selected = {true, candidate.fiducial, promptSingleSite};
         const double energy = candidate.energyKeV;
         const std::array<bool, 6> flags = {true, energy > 10., energy > 10. && energy <= 400.,
             energy < 0., energy >= 0. && energy < maximumEnergy, energy >= maximumEnergy};
@@ -337,26 +337,24 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
            << "A historical Group is Samuele's inherited spectral bookkeeping object. "
            << "It is not guaranteed to correspond one-to-one to a physical interaction or one Geant4 track. "
            << "One Geant4 event can contain several groups; each selected ER group is a detector candidate.\n\n"
-           << "Four nested selections: all final e-/e+ groups; historical first-position 20 mm fiducial cut; "
-           << "then exactly one active volume; then no prompt spatially separated site in another ER group. "
-           << "An active volume has total deposited energy > 0; zero-energy touches do not veto. "
-           << "Groups with zero active volumes fail the single-volume selection.\n\n"
+           << "Three nested selections: all final e-/e+ groups; historical first-position 20 mm fiducial cut; "
+           << "then no prompt spatially separated site in another ER group. "
+           << "A site is a gas volume with total deposited energy > 0; zero-energy touches do not veto.\n\n"
            << "Coincidence window: **" << parameters.coincidenceNs << " ns** (inclusive dt <= window; default 1 ns). "
-           << "Spatial threshold: **" << parameters.distanceMm << " mm** (strict distance > threshold; equality survives). "
+           << "Spatial threshold: **" << parameters.distanceMm << " mm** (strict distance > threshold from every site of the group; equality survives). "
            << "Only other e-/e+ groups in the SAME EventNumber supply partner sites, even if those groups fail "
-           << "fiducial or single-volume cuts. Alpha/gamma groups are neither ER candidates nor partners.\n\n"
+           << "the fiducial cut. Alpha/gamma groups are neither ER candidates nor partners.\n\n"
            << "FirstHitTime_ns is event-relative, with no absolute timing relation between independent primaries. "
            << "This is an idealized prompt-coincidence feasibility study, not a complete CYGNO timing/reconstruction model. "
            << "Low expected background rates motivate neglecting accidental coincidences between independent physical events. "
            << "Prompt spatial multi-site / Compton-like topology does not establish a Compton interaction; no MC-truth process "
            << "or ancestry cut is used.\n\n"
            << "Compact stores only the first position/time for each group × gas volume (including a zero-energy first step). "
-           << "It can identify separated groups, different gas volumes and within-event coincidence, but cannot recover "
+           << "It can identify separated groups and within-event coincidence, but cannot recover "
            << "distinct physical sites compressed into the SAME historical group AND gas volume. "
            << "No campaign rerun or schema change is needed.\n\n"
-           << "The thesis considers matching/merging a track crossing modules. Reconstruction may identify one particle; "
-           << "vetoing that topology is a complementary analysis choice. Both topology cuts must be evaluated on signal: "
-           << "a solar-neutrino recoil electron may itself cross a module boundary.\n\n"
+           << "A group that crosses modules counts once and is kept, as if the reconstruction joined its tracks. "
+           << "The coincidence cut must be evaluated on signal: a recoil electron can make X-rays or bremsstrahlung.\n\n"
            << "Tables use the full `all` energy window, including histogram flows. Expected events/year retain the historical "
            << "ER-group counting convention, not unique primary-event counts. Step efficiency = selected annual rate / "
            << "previous-stage annual rate; cumulative efficiency = selected annual rate / no-cut annual rate. "
@@ -409,7 +407,7 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
 }
 
 // One compact ROOT file into one contribution: identity, accounting, historical
-// e-/e+ groups and the four nested selections. The caller sets the scale.
+// e-/e+ groups and the three nested selections. The caller sets the scale.
 struct FileIdentity {
     std::string layout, geometryHash, model, policy, outputFormat;
 };
@@ -520,7 +518,7 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
             // Multiply EACH MeV deposit before addition, in stored VolumeOrder.
             // No sum-in-MeV-then-convert, reassociation, or fused multiply-add.
             energy += depositedMeV * 1000.;
-            // A zero-energy touch is not a detectable second volume. Use the
+            // A zero-energy touch is not a detectable site. Use the
             // stored first position/time, even if the first step deposited zero.
             if (depositedMeV > 0.) reconstructed.activeSites.push_back({x, y, z, firstTimeNs});
 
@@ -537,9 +535,7 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
         require(std::isfinite(energy), "Nonfinite summed group energy");
         eventGroups.push_back(std::move(reconstructed));
     }
-    // 5b. Apply nested detector-topology cuts after collecting all ER groups.
-    // Reconstruction might merge a cross-module track; vetoing that topology
-    // is a complementary background-rejection study, with signal cost to test.
+    // 5b. Apply the coincidence cut after collecting all ER groups of an event.
     fillEvent(eventGroups, result, parameters); // Flush the final event, including EOF.
     require(nextVolume == volumeEntries, "Unconsumed/orphan GroupVolumes rows");
     for (int cut = 0; cut < selectionCount; ++cut) {
@@ -609,7 +605,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             << "Trusted completed campaign: no artifact hashing or track relationship validation.\n\n";
     summary << "Topology: " << topologyCaption.str()
             << "; idealized prompt spatial multi-site / Compton-like topology, ER partners only.\n"
-            << "Active volume: total deposit > 0; exactly one required.\n"
+            << "Site: gas volume with total deposit > 0; a group may have several.\n"
             << "Compact blind spot: distinct sites in the same historical group AND gas volume.\n\n";
     auto* provenance = output.mkdir("provenance");
     provenance->cd();
@@ -665,7 +661,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
     exact.Branch("Count", &count); exact.Branch("RatePerYear", &rate);
     exact.Branch("VariancePerYear2", &variance);
     std::string selection;
-    TTree selectionWindows("SelectionEnergyWindows", "All four nested selections, exact unbinned windows");
+    TTree selectionWindows("SelectionEnergyWindows", "All nested selections, exact unbinned windows");
     selectionWindows.SetDirectory(nullptr);
     selectionWindows.Branch("Contribution", &id); selectionWindows.Branch("Category", &category);
     selectionWindows.Branch("Selection", &selection); selectionWindows.Branch("Window", &window);
@@ -746,7 +742,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
         }
         directory->cd(); total->Write();
         const std::array<const char*, selectionCount> figures = {
-            "figure7.5", "figure7.6", "figure_multivolume_veto", "figure_multisite_veto"};
+            "figure7.5", "figure7.6", "figure_multisite_veto"};
         const char* figure = figures[cut];
         const char* title = report.figureTitles[cut].c_str();
         TCanvas canvas(figure, title, 1200, 750);
@@ -773,8 +769,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
         if (cut >= 2) {
             topologyNote.SetFillStyle(0); topologyNote.SetBorderSize(0);
             topologyNote.SetTextFont(42); topologyNote.SetTextSize(.020);
-            topologyNote.AddText((cut == 3 ? topologyCaption.str() + " | idealized prompt coincidence"
-                                          : "Exactly one gas volume with positive deposited energy").c_str());
+            topologyNote.AddText((topologyCaption.str() + " | idealized prompt coincidence").c_str());
             topologyNote.Draw();
         }
         for (const char* extension : {"png", "pdf"}) {
@@ -783,7 +778,7 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             require(fs::exists(file) && fs::file_size(file) > 0, "Figure export failed: " + file.string());
         }
         // BEGIN additional stack figures (presentation only)
-        const std::string shortName=cut==3 ? "final" : selections[cut];
+        const std::string shortName=cut==2 ? "final" : selections[cut];
         exportRangeStack(staged / "figures/stacks" / (shortName+"_0_100keV"),
                          categoryHistograms[cut],title,0.,100.);
         exportRangeStack(staged / "figures/stacks" / (shortName+"_100_2000keV"),
@@ -792,13 +787,13 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
         totalSpectra[cut]=std::move(total);
     }
     // BEGIN additional overlay figures (presentation only)
-    exportOverlay(staged / "figures/overlays/no_cut_vs_final",*totalSpectra[0],*totalSpectra[3],"No cut",report.title);
-    exportOverlay(staged / "figures/overlays/fiducial_vs_final",*totalSpectra[1],*totalSpectra[3],"20 mm fiducial",report.title);
+    exportOverlay(staged / "figures/overlays/no_cut_vs_final",*totalSpectra[0],*totalSpectra[2],"No cut",report.title);
+    exportOverlay(staged / "figures/overlays/fiducial_vs_final",*totalSpectra[1],*totalSpectra[2],"20 mm fiducial",report.title);
     // END additional overlay figures
     writeCutflow(staged / "cutflow.md", results, parameters);
     output.Close();
     require(!output.TestBit(TFile::kWriteError), "ROOT output write failure");
-    summary << "\nOutputs: analysis.root, figure7.5.png, figure7.5.pdf, figure7.6.png, figure7.6.pdf, figure_multivolume_veto.png/pdf, figure_multisite_veto.png/pdf, figures/stacks/* (8 PNG/PDF pairs), figures/overlays/* (2 PNG/PDF pairs), summary.txt, cutflow.md\nCOMPLETE\n";
+    summary << "\nOutputs: analysis.root, figure7.5.png, figure7.5.pdf, figure7.6.png, figure7.6.pdf, figure_multisite_veto.png/pdf, figures/stacks/* (6 PNG/PDF pairs), figures/overlays/* (2 PNG/PDF pairs), summary.txt, cutflow.md\nCOMPLETE\n";
     summary.close();
     require(bool(summary), "Summary write failure");
     require(!fs::exists(outputPath), "Output appeared during analysis; refusing overwrite");
@@ -945,7 +940,7 @@ int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, co
                             " run(s), " + std::to_string(generated) + " primaries | physics unvalidated",
                         scaleText.str(),
                         {title + ": no fiducial cut", title + ": 20 mm fiducial cut",
-                         title + ": 20 mm fiducial + single-volume", title + ": 20 mm fiducial + single-volume + prompt multi-site veto"},
+                         title + ": 20 mm fiducial + prompt multi-site veto"},
                         "", model, "", "", "", provenance},
                        results, parameters, topologyCaption);
 }
@@ -1192,7 +1187,7 @@ int main(int argc, char** argv) try {
 
     if (gasBkg) require(quantities.at("Gas")[1] == gasCenters.size(), "Gas placement count mismatch");
 
-    // The only persistent analysis data are source-matrix sets of four 902-bin histograms and
+    // The only persistent analysis data are source-matrix sets of three 902-bin histograms and
     // their exact counters. ROOT streams the large event trees through its cache.
     std::vector<Contribution> results;
     std::set<std::string> contributionIds, categoryNames;
@@ -1324,7 +1319,7 @@ int main(int argc, char** argv) try {
                             (v5 ? " | scenario " + scenarioId : acrylic ? " | " + scenarioId : ""),
                         "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
                         {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
-                         "20 mm fiducial + single-volume", "20 mm fiducial + single-volume + prompt multi-site veto"},
+                         "20 mm fiducial + prompt multi-site veto"},
                         scenarioId, model, matrixId, scenarioText, copperAssumption, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
                        results, parameters, topologyCaption.str());
     return 0;

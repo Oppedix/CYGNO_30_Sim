@@ -8,8 +8,7 @@ from itertools import groupby
 import math
 from analysis.common.spectra import fiducial
 
-SELECTIONS = ('no_cut', 'fiducial_20mm', 'fiducial_20mm_single_volume',
-              'fiducial_20mm_single_volume_prompt_single_site')
+SELECTIONS = ('no_cut', 'fiducial_20mm', 'fiducial_20mm_prompt_single_site')
 
 
 def active_volumes(group):
@@ -18,12 +17,13 @@ def active_volumes(group):
 
 
 def selection_decisions(groups, geometry, coincidence_ns=1., multisite_distance_mm=10.):
-    """Yield (Group, four nested flags), retaining input order, including non-ER.
+    """Yield (Group, three nested flags), retaining input order, including non-ER.
 
-    Candidate site = the sole active volume's stored first position/time, not
-    necessarily the first positive step. Other ER groups supply all active sites,
-    regardless of their own fiducial/single-volume status. No MC truth is used.
-    Same-group/same-volume physical sites cannot be resolved in compact data.
+    A site is an active volume's stored first position/time, not necessarily the
+    first positive step. A site of another ER group vetoes the candidate if it is
+    prompt with one of its sites and separated from all of them. Partners need not
+    be fiducial. No MC truth is used. Same-group/same-volume physical sites cannot
+    be resolved in compact data.
     """
     if not math.isfinite(coincidence_ns) or coincidence_ns <= 0:
         raise ValueError('coincidence_ns must be positive and finite')
@@ -47,17 +47,9 @@ def selection_decisions(groups, geometry, coincidence_ns=1., multisite_distance_
         for i, group in enumerate(event_groups):
             er = group.particle in ('e-', 'e+')
             inside = er and fiducial(group, geometry)
-            single_volume = inside and len(sites[i]) == 1
-            single_site = single_volume
-            if single_volume:
-                candidate = sites[i][0]
-                for j, partners in enumerate(sites):
-                    if i == j:
-                        continue
-                    for partner in partners:
-                        dt = abs(candidate.first_hit_time_ns - partner.first_hit_time_ns)
-                        dx, dy, dz = candidate.x-partner.x, candidate.y-partner.y, candidate.z-partner.z
-                        distance = math.sqrt(dx*dx + dy*dy + dz*dz)
-                        if dt <= coincidence_ns and distance > multisite_distance_mm:
-                            single_site = False
-            yield group, (er, inside, single_volume, single_site)
+            partners = [p for j, other in enumerate(sites) if j != i for p in other]
+            single_site = inside and not any(
+                any(abs(own.first_hit_time_ns - p.first_hit_time_ns) <= coincidence_ns for own in sites[i])
+                and min(math.dist((own.x, own.y, own.z), (p.x, p.y, p.z)) for own in sites[i]) > multisite_distance_mm
+                for p in partners)
+            yield group, (er, inside, single_site)

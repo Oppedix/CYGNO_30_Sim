@@ -169,7 +169,7 @@ class JoinedRootTests(unittest.TestCase):
         result=subprocess.run([str(self.exe),str(joined),str(self.base/'native')],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr+result.stdout)
         selections=test_external.assert_native_matches_python(self,self.base/'native',self.base/'python')
-        self.assertEqual(test_external.final_count(selections),2)  # one survivor per replica; 0 if mixed
+        self.assertEqual(test_external.final_count(selections),4)  # two survivors per replica; 2 if mixed
         self.assertIn('/ 2500000000 =',(self.base/'native/summary.txt').read_text())
         for name in ('figure7.5.png','figure_multisite_veto.png','cutflow.md'):
             self.assertGreater((self.base/'native'/name).stat().st_size,0)

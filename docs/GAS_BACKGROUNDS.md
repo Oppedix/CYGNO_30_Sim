@@ -82,11 +82,13 @@ Pipes and gas tanks are not in the geometry.
 
 ## Status
 
-One complete campaign has been run, at CNAF with v4 and 1 million decays per contribution (cut 4 with 10,000 ns):
+One complete campaign has been run, at CNAF with v4 and 1 million decays per contribution (10,000 ns):
 
-| Groups per year | No cut | After all cuts |
-|---|---:|---:|
-| C14 | 71,400 | 55,600 |
-| Rn222 | 4,600 | 2,270 |
+| Groups per year | No cut | 20 mm fiducial | Old final cut |
+|---|---:|---:|---:|
+| C14 | 71,400 | 57,500 | 55,600 |
+| Rn222 | 4,600 | 3,690 | 2,270 |
+
+The old final cut also required a [single gas volume](ANALYSIS.md#cuts).
 
 None has been run with v5. On a Mac, Rn222 stops with [PART122](KNOWN_ISSUES.md#radioactive-decay-stops-on-macos-part122).

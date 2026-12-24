@@ -29,14 +29,14 @@ Try a small neutron campaign on the production machine first.
 Geant4 adds the times of all decays of a chain, and the first one takes billions of years. At about 10²⁶ ns a stored
 time can only change in steps of **seconds to minutes** (2 to 70 s in a test with U238). Two consequences:
 
-- [Cut 4](ANALYSIS.md#cuts) compares times. Two different decays of one chain that are seconds apart can get the
+- [Cut 3](ANALYSIS.md#cuts) compares times. Two different decays of one chain that are seconds apart can get the
   same time, and are then rejected as if they were simultaneous. This happened in 2 of 23 simulated Th234 → Pa234 pairs.
 - Fast pairs like Bi214 → Po214 (0.2 ms) always look simultaneous.
 
-So the rate after cut 4 is slightly too low for U238 and Th232: **about 1%** for U238 in the field-cage support
+So the rate after cut 3 is slightly too low for U238 and Th232: **about 1%** for U238 in the field-cage support
 and in the cathode (0.9 ± 0.2% and 1.2 ± 0.6%, Th234 → Pa234 → U234 in v4). The other close pairs (Pb214 → Bi214,
 Pb212 → Bi212 → Tl208) are estimated, not simulated, to add less than that. This is far below the uncertainty of the
-activities, so we leave it. A wider time window does not change it. Cuts 1 to 3 do not use times. K40, C14, Rn222 and
+activities, so we leave it. A wider time window does not change it. Cuts 1 and 2 do not use times. K40, C14, Rn222 and
 external runs are not affected.
 
 ## Assumptions on the materials
@@ -67,7 +67,7 @@ factor 4: see [physics](../external/docs/PHYSICS.md).
 
 - Groups are [not tracks or interactions](ANALYSIS.md#groups). Neutron recoils are not counted.
 - The errors contain only the statistics of the simulation.
-- The 1 ns and 10 mm of [cut 4](ANALYSIS.md#cuts) are assumptions.
+- The 1 ns and 10 mm of [cut 3](ANALYSIS.md#cuts) are assumptions.
 
 ## Comparison with the thesis
 
