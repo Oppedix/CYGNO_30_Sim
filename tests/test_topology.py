@@ -314,6 +314,7 @@ int main() {
         before=self.root/'unsorted-figures'; after=self.root/'sorted-figures'
         self.run_analysis(campaign,before,binary=self.unsorted)
         self.run_analysis(campaign,after)
+        before,after=before/'with-gas',after/'with-gas'
         self.check_baseline(before,after,compare_figures=False)
         for name in ('summary.txt','cutflow.md','normalization-scenario.json'):
             self.assertEqual((before/name).read_bytes(),(after/name).read_bytes(),name)
@@ -430,11 +431,13 @@ int main() {
             for name,path in scenarios.items():
                 output=self.root/f'v5-{name}-{gas}'
                 self.run_analysis(campaign,output,'--scenario',str(path))
+                if gas:self.check_gas_results(output,materials=self.root/f'v5-{name}-False')
                 expected=[]
                 for row,_,groups in inputs:
                     if 'activity' not in row:row=row|dict(activity=rt.read(path)['activities'][row['id']]['activity_Bq_kg'])
                     quantity=quantities[row['component']]['mass_kg' if row['activity_unit']=='Bq/kg' else 'pieces']
                     expected.append((row,row['activity']*quantity*60*60*24*365/10000,*oracle(groups,geom)))
+                if gas:output=output/'with-gas'
                 self.check_output(output,expected,1.)
                 saved=rt.read(output/'normalization-scenario.json')
                 self.assertEqual((saved['scenario_id'],saved['simulation_matrix_id'],saved['detector_model']),
@@ -451,10 +454,11 @@ int main() {
             self.run_analysis(campaign,both,*(a for path in scenarios.values() for a in ('--scenario',str(path))))
             self.assertEqual({p.name for p in both.iterdir()},set(scenarios))
             for name in scenarios:
-                single=self.root/f'v5-{name}-{gas}'
-                self.check_baseline(single,both/name)
-                for file in ('summary.txt','cutflow.md','scenario.json','normalization-scenario.json'):
-                    self.assertEqual((single/file).read_bytes(),(both/name/file).read_bytes(),file)
+                for folder in ('with-gas','without-gas') if gas else ('.',):
+                    single,several=self.root/f'v5-{name}-{gas}'/folder,both/name/folder
+                    self.check_baseline(single,several)
+                    for file in ('summary.txt','cutflow.md','scenario.json','normalization-scenario.json'):
+                        self.assertEqual((single/file).read_bytes(),(several/file).read_bytes(),file)
         campaign=self.root/'v5-campaign-False'; rejected=self.root/'v5-rejected'
         original=rt.read(scenarios['measured'])
         def changed(change):
@@ -486,7 +490,10 @@ int main() {
         geom,inputs=make_campaign(campaign,'legacy-25x3','cygno-copper-cathode-v4',gas_bkg=True)
         output=self.root/'gas-analysis'
         self.run_analysis(campaign,output)
-        self.check_output(output,[(row,scale,*oracle(groups,geom)) for row,scale,groups in inputs],1.)
+        expected=[(row,scale,*oracle(groups,geom)) for row,scale,groups in inputs]
+        self.check_output(output/'without-gas',[e for e in expected if e[0]['component']!='Gas'],1.)
+        output=output/'with-gas'
+        self.check_output(output,expected,1.)
         self.assertEqual(rt.read(output/'normalization-scenario.json')['scenario_id'],'cygno-radioassay-v4-gas-v1')
         config=rt.read(campaign/'config.json');config.pop('gas_bkg')
         rt.save(campaign/'config.json',config)
@@ -525,10 +532,22 @@ int main() {
         snapshots={p:p.read_bytes() for p in campaign.rglob('*') if p.is_file()}
         output=self.root/'gas-json-valid'
         self.run_analysis(campaign,output)
+        output=output/'with-gas'
         self.check_output(output,[(row,scale,*oracle(groups,geom)) for row,scale,groups in inputs],1.)
         with uproot.open(output/'analysis.root') as file:
             self.assertEqual(str(file['provenance/matrix.json']),(campaign/'matrix.json').read_text())
         self.assertEqual(snapshots,{p:p.read_bytes() for p in snapshots})
+
+    def check_gas_results(self, output, materials):
+        """One campaign with gas: 'without-gas' must equal a separate campaign that never had it."""
+        self.assertEqual({p.name for p in output.iterdir()},{'with-gas','without-gas'})
+        with uproot.open(output/'without-gas/analysis.root') as f, uproot.open(materials/'analysis.root') as g:
+            for tree in ('SelectionEnergyWindows','ExactEnergyWindows','Normalization'):
+                a,b=f[tree].arrays(library='np'),g[tree].arrays(library='np')
+                for field in b: np.testing.assert_array_equal(a[field],b[field])
+            for selection in SELECTIONS:
+                np.testing.assert_array_equal(f[selection+'/total'].values(flow=True),g[selection+'/total'].values(flow=True))
+                self.assertEqual(f[selection+'/categories'].keys(),g[selection+'/categories'].keys())
 
     def check_output(self, output, expected, coincidence):
         for name in ('figure7.5','figure7.6','figure_multisite_veto'):

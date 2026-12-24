@@ -37,7 +37,7 @@ c++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.
 AnalyzeCompactCampaign CAMPAIGN NEW_OUTPUT [--scenario FILE]... [--coincidence-ns VALUE]
 ```
 
-An internal campaign with both scenarios. The results go to `internal-v5/measured` and `internal-v5/optimistic`:
+An internal campaign with both scenarios:
 
 ```bash
 "$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/internal-v5" \
@@ -56,15 +56,20 @@ An external campaign or join:
 |---|---|
 | `CAMPAIGN` | directory of a **complete, unpacked** campaign; internal: `compact` only, external: `compact` or `both` |
 | `NEW_OUTPUT` | a directory that does not exist yet, outside the campaign |
-| `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models. With one scenario the results are directly in `NEW_OUTPUT`; with more, each is in `NEW_OUTPUT/<scenario>` |
+| `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models. |
 | `--coincidence-ns VALUE` | time window of [cut 3](../../docs/ANALYSIS.md#cuts); default 1 ns, our production results use 10000 |
 
 The campaign is not changed. Exit code 0 is success, 1 is an error with a message. The output is
 first written to a directory ending in `.partial` and renamed at the end; after a failure, delete
 `NEW_OUTPUT` and `NEW_OUTPUT.partial` and try again.
 
-Several scenarios take one reading of the data. The simulated counts are identical; only the scales of the 12 lens and
-window contributions change.
+The data are read once, whatever the number of results:
+
+| Campaign | Results in `NEW_OUTPUT` |
+|---|---|
+| external, or internal with one scenario | directly there |
+| internal with several scenarios | `measured/`, `optimistic/`: same simulated counts, other scales for the lenses and windows |
+| internal [with gas](../../docs/GAS_BACKGROUNDS.md) | `with-gas/` and `without-gas/`, inside each scenario if there are several |
 
 ## Output files
 

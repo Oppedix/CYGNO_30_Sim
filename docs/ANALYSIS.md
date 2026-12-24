@@ -137,7 +137,7 @@ program gives 0 ± 0: this is not a limit, the sample is only too small.
 | Field Cage | RingSupports, RingStrips |
 | Windows | Windows |
 | Lens Barrels | LensBarrel |
-| Gas C14, Gas Rn222 | Gas, only with `--gas-bkg yes` |
+| Gas C14, Gas Rn222 | Gas, only in the result `with-gas` of a [campaign with gas](GAS_BACKGROUNDS.md) |
 
 An external campaign has one category, `External gamma` or `External neutron`.
 

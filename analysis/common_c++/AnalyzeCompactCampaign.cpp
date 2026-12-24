@@ -6,6 +6,7 @@
 //   analysis/common_c++/AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE]...
 // --scenario is required for internal cygno-optics-v5 campaigns and refused for all others. Repeat it to
 // scale one reading of the data to several scenarios, each in NEW_OUTPUT_DIR/<scenario_id>.
+// A campaign with gas gives two results, in the directories with-gas and without-gas.
 // Do not use -ffast-math: the order of floating-point operations is scientific input.
 // ROOT 6.40 builds without libRooFitJSONInterface: omit that library (see README).
 // ROOT's own JSON reader avoids an external JSON dependency. No Geant4 is needed.
@@ -761,7 +762,8 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
         canvas.SetLeftMargin(.12); canvas.SetRightMargin(.04); canvas.SetBottomMargin(.12); canvas.SetTopMargin(.14);
         if (cut >= 2) canvas.SetTopMargin(.19); // Space for the added topology caption.
         THStack stack("categories", title);
-        TLegend legend(.72, .57, .95, .84);
+        const double top = cut < 2 ? .84 : .79; // Below the upper edge of the frame.
+        TLegend legend(.72, top - .27, .95, top);
         legend.SetBorderSize(0); legend.SetFillStyle(0); legend.SetTextSize(.028);
         addRankedCategories(stack, legend, categoryHistograms[cut], 0., maximumEnergy);
         const bool nonempty = std::isfinite(minimumPositive);
@@ -1329,29 +1331,45 @@ int main(int argc, char** argv) try {
     }
     require(categoryNames.size() == categories.size(), "Missing reporting category");
 
-    for (const auto& scenario : scenarios) {
-        // ------------------------------------------------------------
-        // 6. Normalize each contribution
-        // ------------------------------------------------------------
-        // Left-to-right multiplication is identical to common/normalization.py.
-        // The denominator is measured accounting, never an assumed run request.
-        for (auto& result : results) {
-            const auto open = scenario.activities.find(result.id);
-            if (open != scenario.activities.end()) result.activity = open->second;
-            result.scale = result.activity * result.quantity * 60 * 60 * 24 * 365 / result.generated;
-            require(std::isfinite(result.scale), "Nonfinite normalization scale");
+    const auto writeScenarios = [&](const std::string& folder, const std::string& title, const std::string& sources) {
+        for (const auto& scenario : scenarios) {
+            // ------------------------------------------------------------
+            // 6. Normalize each contribution
+            // ------------------------------------------------------------
+            // Left-to-right multiplication is identical to common/normalization.py.
+            // The denominator is measured accounting, never an assumed run request.
+            for (auto& result : results) {
+                const auto open = scenario.activities.find(result.id);
+                if (open != scenario.activities.end()) result.activity = open->second;
+                result.scale = result.activity * result.quantity * 60 * 60 * 24 * 365 / result.generated;
+                require(std::isfinite(result.scale), "Nonfinite normalization scale");
+            }
+            fs::path path = outputPath;
+            if (scenarios.size() > 1) path /= scenario.id;
+            if (!folder.empty()) path /= folder;
+            writeReport({campaignPath, path, layout, campaign["fingerprint"].val(), sources, title,
+                         layout + " | " + config["mode"].val() + " | " + sources + " contributions | physics unvalidated" +
+                             (v5 ? " | scenario " + scenario.id : acrylic ? " | " + scenario.id : ""),
+                         "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
+                         {title + ": no fiducial cut", title + ": 20 mm fiducial cut",
+                          title + ": 20 mm fiducial + prompt multi-site veto"},
+                         scenario.id, model, matrixId, scenario.text, copperAssumption,
+                         {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
+                        results, parameters, topologyCaption.str());
         }
-        writeReport({campaignPath, scenarios.size() > 1 ? outputPath / scenario.id : outputPath,
-                     layout, campaign["fingerprint"].val(), coverage, "Internal radioactivity",
-                     layout + " | " + config["mode"].val() + " | " + coverage + " contributions | physics unvalidated" +
-                         (v5 ? " | scenario " + scenario.id : acrylic ? " | " + scenario.id : ""),
-                     "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
-                     {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
-                      "20 mm fiducial + prompt multi-site veto"},
-                     scenario.id, model, matrixId, scenario.text, copperAssumption,
-                     {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
-                    results, parameters, topologyCaption.str());
+    };
+    const std::string title = "Internal radioactivity";
+    if (!gasBkg) {
+        writeScenarios("", title, coverage);
+        return 0;
     }
+    // Every contribution is simulated on its own, so leaving the gas out of the sum
+    // gives exactly the result of a campaign without gas.
+    writeScenarios("with-gas", title + " with gas", coverage);
+    const auto isGas = [](const Contribution& result) { return result.component == "Gas"; };
+    results.erase(std::remove_if(results.begin(), results.end(), isGas), results.end());
+    categories.resize(categories.size() - 2); // The two gas categories are the last ones.
+    writeScenarios("without-gas", title + " without gas", std::to_string(results.size()) + "/" + std::to_string(contributionCount));
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "AnalyzeCompactCampaign: " << error.what() << '\n';

@@ -1,7 +1,7 @@
 # Radioactivity of the gas: C14 and Rn222
 
 How we estimate the background from the He/CF4 gas itself. It is off by default. To include it,
-add `--gas-bkg yes` to an [internal campaign](../internal/README.md), in a new directory:
+add `--gas-bkg yes` when you start an [internal campaign](../internal/README.md):
 
 ```bash
 python3 study/simulate.py --config config/study/cygno-11x7-v5.json --gas-bkg yes \
@@ -10,7 +10,9 @@ python3 study/simulate.py --config config/study/cygno-11x7-v5.json --gas-bkg yes
 ```
 
 This adds two contributions, `Gas_C14` and `Gas_Rn222`: 35 instead of 33. The analysis finds them by
-itself and shows them as two more categories, `Gas C14` and `Gas Rn222`.
+itself and gives **two results, `with-gas` and `without-gas`**. The first one has two more categories, `Gas C14` and
+`Gas Rn222`. You do not need a second campaign without gas: every contribution is simulated on its own, so the
+result `without-gas` is exactly the one of a campaign that never had it.
 
 **These activities are optimistic assumptions taken from other experiments.** They are not CYGNO
 measurements and not upper limits. Replace them when there are measurements of the gas and

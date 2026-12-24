@@ -62,7 +62,7 @@ python3 study/simulate.py --config config/study/cygno-11x7-v5.json \
 | `--primaries N` | decays **per contribution**; 10⁷ if omitted |
 | `--output-mode compact` | needed by the ROOT analyzer; the default is `raw` ([formats](../docs/OUTPUT.md)) |
 | `--jobs N` | contributions run at the same time, one CPU each; default 1 |
-| `--gas-bkg yes` | adds [C14 and Rn222 in the gas](../docs/GAS_BACKGROUNDS.md); use a separate campaign |
+| `--gas-bkg yes` | adds [C14 and Rn222 in the gas](../docs/GAS_BACKGROUNDS.md). The analysis then gives both results, with and without gas |
 | `--only ID ...` | runs only these contributions; you can add the others later |
 | `--archive` | also writes `internal-v5.tar.gz` and its checksum |
 
