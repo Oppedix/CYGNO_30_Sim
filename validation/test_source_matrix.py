@@ -13,11 +13,12 @@ import ROOT
 ROOT.gROOT.SetBatch(True)
 repo=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(repo))
+from study.runtime import geometry_hash
 from study.source_matrix import read_matrix, validate_matrix, read_quantities, quantity_for, decay_commands
 build=Path(sys.argv[1]).resolve()
 root=build/'validation-results';root.mkdir(exist_ok=True)
 out=Path(tempfile.mkdtemp(prefix='source-matrix-',dir=root))
-fingerprint=hashlib.sha256((repo/'common/DetectorGeometry.hh').read_bytes()).hexdigest()
+fingerprint=geometry_hash()
 matrix=read_matrix(repo/'config/study/cygno-300elj-radioassay-v2.json')
 rows=matrix['contributions']
 
@@ -186,7 +187,7 @@ for layout,q in quantities.items():
             assert sentinel.read_bytes()==b'keep'
 print('PASS: all v2 assays/chain starts, equilibrium/reset controls, both constructed quantity sets, per-piece normalization, weighted category sums/errors and invalid-unit rejection;',out)
 
-# Current v4 lens normalization also passes through all optional native ROOT
+# v4 lens normalization also passes through all optional native ROOT
 # reference plotters, using actual constructed lens placements, never lens kg.
 from analysis.common.normalization import scale_for
 layout='cygno-11x7-v1'; model='cygno-copper-cathode-v4'

@@ -1,6 +1,7 @@
 // Dump geometry in construction order for exact before/after comparisons.
 // No events or physics list are needed; output goes to the requested file.
 #include "cygno/geometry/DetectorConstruction.hh"
+#include "common/SimulationMode.hh"
 #include "G4LogicalVolume.hh"
 #include "G4Material.hh"
 #include "G4SolidStore.hh"
@@ -13,12 +14,13 @@
 
 int main(int argc, char** argv)
 {
-  if (argc != 2 && argc != 3) return 1;
+  if (argc < 2 || argc > 4) return 1;
   std::ofstream out(argv[1]);
   if (!out) return 1;
   CLHEP::HepRandom::setTheEngine(new CLHEP::RanecuEngine);
   CLHEP::HepRandom::setTheSeed(12345);
-  DetectorConstruction detector(argc == 3 ? cygno::geometry::ParseLayoutId(argv[2])
+  cygno::simulation::Configure("internal","none",argc == 4 ? argv[3] : "cygno-copper-cathode-v4");
+  DetectorConstruction detector(argc >= 3 ? cygno::geometry::ParseLayoutId(argv[2])
                                            : cygno::geometry::LayoutId::Current5x5x3);
   detector.Construct();
   // Invoke the public base interface (the override is private).

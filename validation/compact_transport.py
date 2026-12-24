@@ -17,8 +17,9 @@ from analysis.common.spectra import accumulate, summarize, scale_for
 def run(build, output, primaries=30, contribution='RingSupports_K40', layout='legacy-25x3'):
     require(1<=primaries<=1000,'Diagnostic limited to 1..1000 primaries')
     output.mkdir(parents=True,exist_ok=False)
-    row=next(r for r in read_matrix(rt.REPO/'config/study/cygno-radioassay-v4.json')['contributions'] if r['id']==contribution)
-    config=rt.load_config(rt.REPO/'config/study/samuele.json') | dict(primaries_per_job=primaries,layout=layout)
+    version='v4' if layout=='cygno-5x5x3-v1' else 'v5'  # v5 has no three-plane layout.
+    row=next(r for r in read_matrix(rt.REPO/f'config/study/cygno-radioassay-{version}.json')['contributions'] if r['id']==contribution)
+    config=rt.load_config(rt.REPO/f'config/study/cygno-11x7-{version}.json') | dict(primaries_per_job=primaries,layout=layout)
     rt.invoke([build/'geometry_quantities',output/'quantities.tsv',config['layout'],output/'geometry.json','--model',config['model']],
               output,'geometry',120)
     geometry=rt.read(output/'geometry.json')

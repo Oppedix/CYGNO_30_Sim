@@ -1,6 +1,7 @@
 // Independent analytic first/second moments and rotation contract, no transport.
 #include "cygno/geometry/DetectorConstruction.hh"
 #include "cygno/source/RadioactiveSourceSampler.hh"
+#include "common/SimulationMode.hh"
 #include "G4Box.hh"
 #include "G4LogicalVolume.hh"
 #include "G4Tubs.hh"
@@ -27,17 +28,11 @@ Moments shell(G4ThreeVector outer, G4ThreeVector inner, G4ThreeVector shift={}) 
 int main() {
   CLHEP::HepRandom::setTheEngine(new CLHEP::RanecuEngine);
   CLHEP::HepRandom::setTheSeed(271828);
+  cygno::simulation::Configure("internal","none","cygno-copper-cathode-v4"); // v5 optics: optics_checks.cc
   DetectorConstruction detector(cygno::geometry::LayoutId::Cygno11x7);
   detector.Construct();
-  std::map<G4String,std::vector<G4String>> sources{
-    {"GEMsPolyimide",detector.GetGEMsPolyimideList()}, {"GEMsCopper",detector.GetGEMsCopperList()},
-    {"Cathode",detector.GetCathodeList()}, {"CathodesPolyimide",detector.GetCathodesPolyimideList()}, {"CathodesCopper",detector.GetCathodesCopperList()},
-    {"RingSupports",detector.GetRingsSupportList()}, {"RingStrips",detector.GetRingStripstList()},
-    {"Resistors",detector.GetResistorList()}, {"Lens",detector.GetLensList()},
-    {"Gas",detector.GetGasList()}, {"Sensors",detector.GetSensorsList()}, {"Vessel",{"Vessel"}}};
-  for (auto it=sources.begin(); it!=sources.end();) {
-    if (it->second.empty()) it=sources.erase(it); else ++it;
-  }
+  auto sources=detector.GetSourceLists();
+  sources["Gas"]=detector.GetGasList();
   constexpr int n=100000;
   for (const auto& [family,names] : sources) {
     auto* physical=detector.GetVolumeStored()->GetVolume(names.front());

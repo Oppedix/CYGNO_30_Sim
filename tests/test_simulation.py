@@ -87,7 +87,7 @@ class SchedulingTests(unittest.TestCase):
         self.matrix = read_matrix(rt.REPO/'config/study/cygno-300elj-radioassay-v2.json')
         self.rows = self.matrix['contributions']
         self.env = dict.fromkeys(rt.ENV_KEYS, '/fixture/data') | dict(
-            source_hash='fixture-source', geometry_hash=rt.digest(rt.REPO/'common/DetectorGeometry.hh'),
+            source_hash='fixture-source', geometry_hash=rt.geometry_hash(),
             geant4='fixture', physics='QGSP_BIC_EMZ+G4RadioactiveDecayPhysics',
             radioactive_decay_time_threshold_s=str(rt.RDM_SECONDS))
         identity = dict(config=self.cfg, matrix=self.matrix, effective_environment=self.env)

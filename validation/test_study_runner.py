@@ -27,7 +27,7 @@ out = Path(tempfile.mkdtemp(prefix='study-runner-', dir=build/'validation-result
 config = runner.load_config(repo/'config/study/historical/smoke-A-v2.json')
 matrix = read_matrix(repo/'config/study/cygno-300elj-radioassay-v2.json')
 identity = dict(layout=config['layout'], model='cygno-300elj-v2', source_policy='uniform-volume-v1',
-                geometry_hash=runner.digest(repo/'common/DetectorGeometry.hh'))
+                geometry_hash=runner.geometry_hash())
 
 
 def rejects(call):

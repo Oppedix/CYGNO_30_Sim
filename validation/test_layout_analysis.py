@@ -15,7 +15,9 @@ build=Path(sys.argv[1]).resolve()
 repo=Path(__file__).resolve().parents[1]
 out=Path(tempfile.mkdtemp(prefix='layout-analysis-',dir=build/'validation-results'))
 current='cygno-5x5x3-v1'; legacy='legacy-25x3'; planar='cygno-11x7-v1'
-fingerprint=hashlib.sha256((repo/'common/DetectorGeometry.hh').read_bytes()).hexdigest()
+sys.path.insert(0,str(repo))
+from study.runtime import geometry_hash
+fingerprint=geometry_hash()
 baseline='d0e9f189266be3f0a608bba332b4fe5e5f17d9c7c2c6ef4bd95f53408f73c039'
 processor=build/'analysis/SimpleProcessEvents'
 plotters=[build/'analysis'/n for n in ('PlotNormalizedSpectra','PlotNormalizedSpectra_single','PlotNormalizedSpectra_GEMchain')]

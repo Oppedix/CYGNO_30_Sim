@@ -20,8 +20,10 @@ class WorkflowTests(unittest.TestCase):
             self.assertIsNone(provenance['revision'])
             self.assertEqual(provenance['files_sha256'], {'study/analyze.py': rt.digest(source/'study/analyze.py')})
 
-    def test_v4_and_historical_cli_select_matching_matrix_and_transport(self):
-        for model,matrix_id,count,gas_bkg in [('cygno-copper-cathode-v4','cygno-radioassay-v4',22,False),
+    def test_current_and_historical_cli_select_matching_matrix_and_transport(self):
+        for model,matrix_id,count,gas_bkg in [('cygno-optics-v5','cygno-radioassay-v5',33,False),
+                                      ('cygno-optics-v5','cygno-radioassay-v5-gas-v1',35,True),
+                                      ('cygno-copper-cathode-v4','cygno-radioassay-v4',22,False),
                                       ('cygno-copper-cathode-v4','cygno-radioassay-v4-gas-v1',24,True),
                                       ('cygno-acrylic-v3','cygno-300elj-radioassay-v3',26,False)]:
             with tempfile.TemporaryDirectory() as d:
@@ -47,7 +49,7 @@ class WorkflowTests(unittest.TestCase):
                     output.mkdir();rt.save(output/'preflight.json',rt.read(template/'preflight/preflight.json'))
                     return 0
                 args=simulate.parser().parse_args(['--config',str(config_path),'--build',str(build),
-                    '--output',str(base/'campaign'),'--only','Lens_K40','--gas-bkg','yes' if gas_bkg else 'no'])
+                    '--output',str(base/'campaign'),'--only','Sensors_K40','--gas-bkg','yes' if gas_bkg else 'no'])
                 with patch.object(rt,'invoke',side_effect=invoke),patch.object(rt,'dataset_state',return_value={}), \
                      patch.object(rt,'source_state',return_value={'files_sha256':{}}), \
                      patch.object(rt,'compiled_source_hash',return_value=env['source_hash']), \

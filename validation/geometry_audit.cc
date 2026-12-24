@@ -71,14 +71,7 @@ int main(int argc, char** argv) {
       if (logical->GetName() != "World") volume->CheckOverlaps(2000,0,true,5);
     }
   }
-  std::map<G4String,std::vector<G4String>> sources{
-    {"Cathode",detector.GetCathodeList()}, {"CathodesPolyimide",detector.GetCathodesPolyimideList()}, {"CathodesCopper",detector.GetCathodesCopperList()}, {"GEMsCopper",detector.GetGEMsCopperList()},
-    {"GEMsPolyimide",detector.GetGEMsPolyimideList()}, {"RingSupports",detector.GetRingsSupportList()},
-    {"RingStrips",detector.GetRingStripstList()}, {"Resistors",detector.GetResistorList()},
-    {"Lens",detector.GetLensList()}, {"Sensors",detector.GetSensorsList()}, {"Vessel",{"Vessel"}}};
-  for (auto it=sources.begin(); it!=sources.end();) {
-    if (it->second.empty()) it=sources.erase(it); else ++it;
-  }
+  const auto sources=detector.GetSourceLists();
   // Supply the normal particle-table readiness required by a primary action.
   // This harness samples positions only; it does not transport events.
   G4RunManager runManager;

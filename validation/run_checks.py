@@ -10,6 +10,10 @@ import sys
 import tempfile
 from pathlib import Path
 repo=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(repo))
+from study.runtime import geometry_hash
+# These regressions cover all three layouts, so they stay on v4; v5 has optics_checks and tests/test_v5.py.
+model=('--model','cygno-copper-cathode-v4')
 mode=sys.argv[1]; build=Path(sys.argv[2]).resolve()
 root=build/'validation-results'; root.mkdir(exist_ok=True)
 multithreaded=(build/'validation/multithreaded.txt').read_text().strip()=='ON'
@@ -23,18 +27,17 @@ def run(args, directory, log):
 
 def transport(case, directory, workers=1, macro=None, output_mode='raw'):
     directory.mkdir(parents=True,exist_ok=True)
-    log=run([build/'rdecay01', macro or repo/'validation/macros'/f'{case}.mac',workers,'--output-mode',output_mode],directory,'run.log')
+    log=run([build/'rdecay01', macro or repo/'validation/macros'/f'{case}.mac',workers,'--output-mode',output_mode,*model],directory,'run.log')
     assert 'COMMAND NOT FOUND' not in log and '***** Illegal' not in log and 'FatalException' not in log, directory
     return log
 
 def check_identity(path,layout):
-    import hashlib
     import ROOT
     f=ROOT.TFile.Open(str(path));metadata=f.Get('RunMetadata')
     assert metadata and metadata.GetEntries()==1,path
     metadata.GetEntry(0)
     for field,value in dict(Layout=layout,DetectorModel='cygno-copper-cathode-v4',SourcePolicy='uniform-volume-v1',
-                            GeometryHash=hashlib.sha256((repo/'common/DetectorGeometry.hh').read_bytes()).hexdigest()).items():
+                            GeometryHash=geometry_hash()).items():
         assert metadata.GetLeaf(field).GetValueString()==value,(path,field)
     f.Close()
 
@@ -53,7 +56,7 @@ def accounting(path, requested, run_id=0):
 if mode=='geometry':
     out=root/'geometry'; out.mkdir(exist_ok=True)
     run([build/'validation/geometry_snapshot',out/'geometry.txt'],out,'snapshot.log')
-    audit=run([build/'validation/geometry_audit',out/'placements.tsv','overlaps'],out,'audit.log')
+    audit=run([build/'validation/geometry_audit',out/'placements.tsv','overlaps',*model],out,'audit.log')
     from check_geometry import check
     check(out/'placements.tsv',out/'placements.tsv',same_layout=True)
     assert len(re.findall(r'SOURCE_OK ',audit))==9
@@ -67,11 +70,11 @@ elif mode=='layouts':
     for profile in profiles:
         directory=out/profile; directory.mkdir()
         run([build/'validation/geometry_snapshot',directory/'geometry.txt',profile],directory,'snapshot.log')
-        audit=run([build/'validation/geometry_audit',directory/'placements.tsv','overlaps','--layout',profile],directory,'audit.log')
+        audit=run([build/'validation/geometry_audit',directory/'placements.tsv','overlaps','--layout',profile,*model],directory,'audit.log')
         assert len(re.findall(r'SOURCE_OK ',audit))==9
         check(out/profiles[0]/'placements.tsv',directory/'placements.tsv',same_layout=True,profile=profile)
         # Verify the production JSON exporter against actual sensitive placements.
-        run([build/'geometry_quantities',directory/'quantities.tsv',profile,directory/'geometry.json'],
+        run([build/'geometry_quantities',directory/'quantities.tsv',profile,directory/'geometry.json',*model],
             directory,'quantities.log')
         from check_geometry import read
         placed_gas={str(r['copy']):[r[a] for a in 'xyz'] for r in read(directory/'placements.tsv')
@@ -80,7 +83,7 @@ elif mode=='layouts':
         assert exported['layout']==profile and exported['gas_centers_mm']==placed_gas
         assert exported['gas_size_mm']==[500,800,500]
         print(profile, 'inherited overlap warnings (diagnostic):',audit.count('GeomVol1002'))
-        log=run([build/'rdecay01',repo/'validation/macros/smoke.mac','1','--layout',profile],directory,'smoke.log')
+        log=run([build/'rdecay01',repo/'validation/macros/smoke.mac','1','--layout',profile,*model],directory,'smoke.log')
         assert f'CYGNO layout={profile} detector_model=cygno-copper-cathode-v4 source_model=uniform-volume-v1' in log
         assert 'The run was 20 Po212' in log and 'FatalException' not in log
         files=list((directory/'outfiles_V2').glob('*.root'))
@@ -98,7 +101,7 @@ elif mode=='layouts':
             f.Close()
     # Compare an explicit current-profile run with the backward-compatible default.
     directory=out/'default'; directory.mkdir()
-    run([build/'rdecay01',repo/'validation/macros/smoke.mac'],directory,'smoke.log')
+    run([build/'rdecay01',repo/'validation/macros/smoke.mac',*model],directory,'smoke.log')
     raw=f'outfiles_V2/cleanup_smoke{suffix}.root'
     assert read_hits(directory/raw)==read_hits(out/profiles[0]/raw)
     # Misspellings/malformed options must never launch a different layout/job.
@@ -111,7 +114,7 @@ elif mode=='layouts':
 elif mode=='transport':
     from check_hits import check
     out=Path(tempfile.mkdtemp(prefix='transport-',dir=root))
-    run([build/'validation/geometry_audit',out/'placements.tsv'],out,'audit.log')
+    run([build/'validation/geometry_audit',out/'placements.tsv',*model],out,'audit.log')
     results={}
     for case,events,workers in [('smoke',20,1),('chain',40,1),('partial_chain',40,1),('stop_chain',40,1),('threads',40,2)]:
         if workers>1 and not multithreaded:
@@ -134,7 +137,6 @@ elif mode=='transport':
     # between runs. Use production pure readers with PyROOT-extracted records:
     # these CTest checks still need no uproot/numpy installation.
     import ROOT
-    sys.path.insert(0,str(repo))
     from analysis.compact.io import SCHEMAS
     from analysis.compact.preprocess import reconstruct
     from analysis.raw.preprocess import groups

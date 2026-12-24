@@ -1,4 +1,4 @@
-"""Current detector contract: copper cathode and physical-lens per-piece activity."""
+"""v4 detector contract (selectable, no longer the default): copper cathode and physical-lens per-piece activity."""
 import copy
 import csv
 from decimal import Decimal
@@ -16,6 +16,7 @@ from analysis.common.normalization import scale_for
 
 MODEL = 'cygno-copper-cathode-v4'
 MATRIX = 'cygno-radioassay-v4'
+CONFIG = rt.REPO/'config/study/cygno-11x7-v4.json'
 
 
 class V4SpecificationTests(unittest.TestCase):
@@ -54,9 +55,9 @@ class V4SpecificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'matrix/transport'):validate_matrix_model(old,MODEL)
         for version in ('cygno-acrylic-v3','cygno-300elj-v2'):
             with self.assertRaisesRegex(ValueError,'matrix/transport'):validate_matrix_model(matrix,version)
-        for name in ('samuele','smoke-A','smoke-B','cygno-11x7-v4'):
+        for name in ('smoke-A','smoke-B','cygno-11x7-v4'):
             self.assertEqual(rt.load_config(rt.REPO/'config/study'/f'{name}.json')['model'],MODEL)
-        args=simulate.parser().parse_args(['--list'])
+        args=simulate.parser().parse_args(['--config',str(CONFIG),'--list'])
         with patch('builtins.print') as printed: self.assertEqual(simulate.run(args),0)
         self.assertEqual(printed.call_count,22)
 
@@ -129,7 +130,7 @@ class V4SpecificationTests(unittest.TestCase):
             self.assertFalse(report.exists())
             build=root/'build';build.mkdir()
             for name in ('rdecay01','geometry_quantities'):(build/name).touch()
-            args=simulate.parser().parse_args(['--build',str(build),'--output',str(output)])
+            args=simulate.parser().parse_args(['--config',str(CONFIG),'--build',str(build),'--output',str(output)])
             with patch.object(rt,'invoke',side_effect=AssertionError('Must not launch')):
                 with self.assertRaisesRegex(ValueError,'identity changed'):simulate.run(args)
             self.assertEqual(before,{p:p.read_bytes() for p in output.rglob('*') if p.is_file()})
@@ -140,7 +141,7 @@ class V4SpecificationTests(unittest.TestCase):
             for name in ('rdecay01','geometry_quantities'):(build/name).touch()
             rt.save(output/'campaign.json',dict(identity=dict(config=dict(model='cygno-acrylic-v3'))))
             before={p:p.read_bytes() for p in output.rglob('*') if p.is_file()}
-            args=simulate.parser().parse_args(['--build',str(build),'--output',str(output)])
+            args=simulate.parser().parse_args(['--config',str(CONFIG),'--build',str(build),'--output',str(output)])
             with patch.object(rt,'invoke',side_effect=AssertionError('Must not launch')):
                 with self.assertRaisesRegex(ValueError,'new physics'):simulate.run(args)
             self.assertEqual(before,{p:p.read_bytes() for p in output.rglob('*') if p.is_file()})

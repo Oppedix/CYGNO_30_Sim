@@ -172,7 +172,7 @@ def make_campaign(path, layout, model='cygno-300elj-v2', gas_bkg=False):
         rt.save(job_path/'manifest.json',job);rt.save(attempt_path/'manifest.json',job)
         campaign['job_records'][row['id']]=job
         quantity=campaign['quantities'][row['component']]['mass_kg' if row['activity_unit']=='Bq/kg' else 'pieces']
-        scale=row['activity']*quantity*60*60*24*365/10000
+        scale=row.get('activity',0)*quantity*60*60*24*365/10000
         inputs.append((row,scale,groups))
     rt.save(path/'campaign.json',campaign)
     return geom,inputs
@@ -411,6 +411,50 @@ int main() {
                 self.assertFalse(output.exists())
                 self.assertEqual(before,{p:p.read_bytes() for p in campaign.rglob('*') if p.is_file()})
 
+    def test_optics_v5_scenarios_scale_one_simulation(self):
+        scenarios={n:rt.REPO/'config/study/scenarios'/f'{n}.json' for n in ('measured','optimistic')}
+        for gas in (False,True):
+            campaign=self.root/f'v5-campaign-{gas}'
+            geom,inputs=make_campaign(campaign,'cygno-11x7-v1','cygno-optics-v5',gas)
+            quantities=rt.read(campaign/'campaign.json')['quantities']
+            for name,path in scenarios.items():
+                output=self.root/f'v5-{name}-{gas}'
+                self.run_analysis(campaign,output,'--scenario',str(path))
+                expected=[]
+                for row,_,groups in inputs:
+                    if 'activity' not in row:row=row|dict(activity=rt.read(path)['activities'][row['id']]['activity_Bq_kg'])
+                    quantity=quantities[row['component']]['mass_kg' if row['activity_unit']=='Bq/kg' else 'pieces']
+                    expected.append((row,row['activity']*quantity*60*60*24*365/10000,*oracle(groups,geom)))
+                self.check_output(output,expected,1.)
+                saved=rt.read(output/'normalization-scenario.json')
+                self.assertEqual((saved['scenario_id'],saved['simulation_matrix_id'],saved['detector_model']),
+                                 (name,'cygno-radioassay-v5'+('-gas-v1' if gas else ''),'cygno-optics-v5'))
+                self.assertEqual((output/'scenario.json').read_bytes(),path.read_bytes())
+                self.assertIn('Normalization scenario: '+name+'\n',(output/'summary.txt').read_text())
+                with uproot.open(output/'analysis.root') as f:
+                    self.assertEqual(f['provenance/NormalizationScenario'].member('fTitle'),name)
+                    self.assertEqual(str(f['provenance/scenario.json']),path.read_text())
+        campaign=self.root/'v5-campaign-False'; rejected=self.root/'v5-rejected'
+        original=rt.read(scenarios['measured'])
+        def changed(change):
+            document=copy.deepcopy(original); change(document['activities']); return document
+        extra=dict(activity_Bq_kg=1e-6,basis='x',source='x')
+        def rejects(message,*args):
+            run=subprocess.run([str(self.binary),*map(str,args)],capture_output=True,text=True)
+            self.assertNotEqual(run.returncode,0); self.assertIn(message,run.stderr); self.assertFalse(rejected.exists())
+        for index,(message,document) in enumerate([
+                ('Scenario lacks an activity for LensPC_K40',changed(lambda a:a.pop('LensPC_K40'))),
+                ('not an open matrix row: Vessel_U238',changed(lambda a:a.update(Vessel_U238=extra))),
+                ('not an open matrix row: Lens_U238',changed(lambda a:a.update(Lens_U238=extra))),
+                ('positive value',changed(lambda a:a['LensPC_K40'].update(activity_Bq_kg=0))),
+                ('scenario identity',original|dict(detector_model='cygno-copper-cathode-v4'))]):
+            path=self.root/f'bad-scenario-{index}.json'; rt.save(path,document)
+            rejects(message,campaign,rejected,'--scenario',path)
+        rejects('needs --scenario',campaign,rejected)
+        rejects('repeated',campaign,rejected,'--scenario',path,'--scenario',path)
+        v4=self.root/'v4-no-scenario'; make_campaign(v4,'cygno-11x7-v1','cygno-copper-cathode-v4')
+        rejects('applies only to internal cygno-optics-v5',v4,rejected,'--scenario',scenarios['measured'])
+
     def test_gas_v4_all_selections_stacks_and_rejection(self):
         campaign=self.root/'gas-campaign'
         geom,inputs=make_campaign(campaign,'legacy-25x3','cygno-copper-cathode-v4',gas_bkg=True)
@@ -473,7 +517,8 @@ int main() {
             new=f['SelectionEnergyWindows'].arrays(library='np'); old=f['ExactEnergyWindows'].arrays(library='np')
             normalization=f['Normalization'].arrays(library='np')
             self.assertEqual(len(new['Count']),len(expected)*4*6);self.assertEqual(len(old['Count']),len(expected)*2*6)
-            categories=CATEGORIES + (('Gas C14','Gas Rn222') if any(row['component']=='Gas' for row,*_ in expected) else ())
+            categories=CATEGORIES + (('Windows','Lens Barrels') if any(row['component']=='Windows' for row,*_ in expected) else ()
+                ) + (('Gas C14','Gas Rn222') if any(row['component']=='Gas' for row,*_ in expected) else ())
             rates=np.zeros((4,len(categories))); raw_counts=np.zeros_like(rates)
             hist=np.zeros((4,len(categories),902)); variance=np.zeros_like(hist)
             for row,scale,counts,bins in expected:

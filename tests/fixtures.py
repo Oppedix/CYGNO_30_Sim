@@ -5,7 +5,7 @@ import numpy as np
 import uproot
 from study import runtime as rt
 from analysis.raw.io import LEGACY_HITS_SCHEMA as HITS_SCHEMA, METADATA
-from study.source_matrix import COMPONENTS, V4_COMPONENTS, read_matrix, MATRIX_MODELS, with_gas_backgrounds
+from study.source_matrix import COMPONENTS, MODEL_COMPONENTS, read_matrix, MATRIX_MODELS, with_gas_backgrounds
 
 
 def chunk(rows):
@@ -37,7 +37,7 @@ def raw_fixture(path, expected, rows=(), requested=2, accounting=None, schema=No
 
 def environment():
     return dict.fromkeys(rt.ENV_KEYS, '/fixture/data') | dict(source_hash='fixture-source',
-        geometry_hash=rt.digest(rt.REPO/'common/DetectorGeometry.hh'), geant4='fixture',
+        geometry_hash=rt.geometry_hash(), geant4='fixture',
         physics='QGSP_BIC_EMZ+G4RadioactiveDecayPhysics', radioactive_decay_time_threshold_s=str(rt.RDM_SECONDS))
 
 
@@ -63,10 +63,12 @@ def campaign_fixture(root, model='cygno-300elj-v2', gas_bkg=False):
     geometry = dict(layout=cfg['layout'], model=cfg['model'], source_policy=cfg['source_policy'], geometry_hash=env['geometry_hash'], source_hash=env['source_hash'],
                     gas_size_mm=[100,100,100], gas_centers_mm={str(i):[0,0,0] for i in range(150)})
     rt.save(root/'geometry.json', geometry)
-    components = V4_COMPONENTS if model == 'cygno-copper-cathode-v4' else COMPONENTS
-    quantities = {name:dict(mass_kg=2., pieces=3, geometry_material='G4_Cu' if name == 'Cathode' else 'PMMA' if model in ('cygno-acrylic-v3','cygno-copper-cathode-v4') and name in ('GEMsPolyimide','CathodesPolyimide') else 'fixture') for name in components}
-    if model == 'cygno-copper-cathode-v4':
-        quantities['Vessel']['geometry_material'] = 'G4_Cu'
+    components = MODEL_COMPONENTS.get(model, COMPONENTS)
+    materials = {} if model == 'cygno-300elj-v2' else dict.fromkeys(('GEMsPolyimide','CathodesPolyimide'), 'PMMA')
+    if model in MODEL_COMPONENTS:
+        materials |= dict(Cathode='G4_Cu', Vessel='G4_Cu', LensBarrel='G4_Cu', LensSilica='LensFusedSilica',
+                          LensPMMA='PMMA', LensPC='G4_POLYCARBONATE', Windows='PMMA')
+    quantities = {name:dict(mass_kg=2., pieces=3, geometry_material=materials.get(name,'fixture')) for name in components}
     (root/'quantities.tsv').write_text(f"# layout: {cfg['layout']}\n# detector-model: {model}\n# source-policy: uniform-volume-v1\n# geometry-hash: {env['geometry_hash']}\n# compiled-source-hash: {env['source_hash']}\n# provenance: synthetic fixture\ncomponent\tmass_kg\tpieces\tgeometry_material\n"+''.join(f'{name}\t2\t3\t{quantities[name]["geometry_material"]}\n' for name in components))
     if gas_bkg:
         gas_mass = 150e6*1e-6*.0015273872

@@ -97,7 +97,7 @@ def windows(spectra,cut):
 class ExternalTests(unittest.TestCase):
     def test_models_and_archived_v2_are_checked_without_relabeling(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for model in (None,'cygno-300elj-v2','cygno-acrylic-v3','cygno-copper-cathode-v4'):
+            for model in (None,'cygno-300elj-v2','cygno-acrylic-v3','cygno-copper-cathode-v4','cygno-optics-v5'):
                 root=Path(tmp)/str(model)
                 campaign,data,expected,_=fixture(root,model=model)
                 geom=rt.read(root/'geometry.json')
@@ -114,7 +114,7 @@ class ExternalTests(unittest.TestCase):
 
     def test_config_and_flux_conventions(self):
         cfg=load(CONFIG)
-        self.assertEqual(cfg['model'],'cygno-copper-cathode-v4')
+        self.assertEqual(cfg['model'],'cygno-optics-v5')
         self.assertEqual(cfg['shield'],'water-tank')
         for shield in ('water-tank','copper20','none'):self.assertEqual(validate(cfg|dict(shield=shield))['shield'],shield)
         missing=cfg.copy();missing.pop('model')
@@ -315,6 +315,17 @@ class ExternalRootTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode,0)
                 self.assertIn('External transport metadata mismatch',result.stderr)
                 self.assertFalse((root/'invalid').exists())
+
+    def test_optics_v5_is_native_only_and_has_no_scenario(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);fixture(root/'campaign','compact',model='cygno-optics-v5')
+            result=self.native(root/'campaign',root/'cpp')
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertIn('Detector model: cygno-optics-v5',(root/'cpp/summary.txt').read_text())
+            result=self.native(root/'campaign',root/'refused','--scenario',str(rt.REPO/'config/study/scenarios/measured.json'))
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('--scenario applies only to internal',result.stderr)
+            self.assertFalse((root/'refused').exists())
 
     def test_coincidence_option_zero_hits_and_retired_campaign(self):
         with tempfile.TemporaryDirectory() as tmp:

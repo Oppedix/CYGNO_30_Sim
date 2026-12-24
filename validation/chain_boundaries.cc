@@ -23,7 +23,7 @@ void require(bool condition, const char* message) {
 }
 int main() {
   ProbeManager manager;
-  auto* detector=new DetectorConstruction;
+  auto* detector=new DetectorConstruction(cygno::geometry::LayoutId::Cygno11x7);
   manager.SetUserInitialization(detector);
   G4PhysListFactory factory;
   auto* physics=factory.GetReferencePhysList("QGSP_BIC_EMZ");

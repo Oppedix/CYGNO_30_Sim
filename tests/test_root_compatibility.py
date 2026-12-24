@@ -28,7 +28,7 @@ class ReferenceRootTests(unittest.TestCase):
         # Reference programs require build identity, but not Geant4 or simulation code.
         template=(rt.REPO/'common/BuildInfo.hh.in').read_text()
         for name,value in dict(CYGNO_SOURCE_HASH='synthetic-root-compatibility-test',
-                               CYGNO_GEOMETRY_HASH=rt.digest(rt.REPO/'common/DetectorGeometry.hh'),
+                               CYGNO_GEOMETRY_HASH=rt.geometry_hash(),
                                CYGNO_EXTERNAL_GEOMETRY_HASH=rt.digest(rt.REPO/'common/ExternalGeometry.hh')).items():
             template=template.replace('@'+name+'@',value)
         (cls.root/'BuildInfo.hh').write_text(template)
@@ -54,7 +54,7 @@ class ReferenceRootTests(unittest.TestCase):
                 folder=self.root/str(gas);folder.mkdir()
                 config,matrix,campaign=campaign_fixture(folder/'campaign','cygno-copper-cathode-v4',gas)
                 expected=dict(layout='legacy-25x3',model=config['model'],source_policy=config['source_policy'],
-                              geometry_hash=rt.digest(rt.REPO/'common/DetectorGeometry.hh'))
+                              geometry_hash=rt.geometry_hash())
                 # Module 0 of the legacy layout; fiducial and just-outside positions.
                 center=[-6048.,-804.,250.03]
                 energies=[-1.,0.,10.,math.nextafter(10.,math.inf),400.,math.nextafter(400.,math.inf),2000.,2200.]
