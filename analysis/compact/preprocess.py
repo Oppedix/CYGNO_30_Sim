@@ -1,13 +1,13 @@
 """Reconstruct canonical objects; never regroup compact data.
 
-Merge sorted tree streams by event; validate keys, ordering, counts, foreign keys,
-and track membership before exposing that event. Memory is bounded by one event
-plus four uproot chunks. Tracks use first sensitive-step provenance.
+Merge the two sorted tree streams by event; validate keys, ordering, counts and
+foreign keys before exposing that event. Memory is bounded by one event plus two
+uproot chunks.
 """
 from itertools import groupby
 import math
 from analysis.common.io import rows
-from analysis.common.model import Group, GroupVolume, TrackRecord
+from analysis.common.model import Group, GroupVolume
 from study.source_matrix import require, LAYOUT_MODULE_COUNTS
 
 
@@ -28,7 +28,7 @@ def reconstruct(event, data, layout):
         require(row['StepCount'] >= row['TrackCount'] > 0 and
                 row['StepCount'] >= row['VolumeCount'] > 0, 'Invalid group counts')
         groups[key] = Group(event, row['ParticleName'], row['Nucleus'], row['ProcessType'],
-                            group_index=key, step_count=row['StepCount'])
+                            group_index=key, step_count=row['StepCount'], track_count=row['TrackCount'])
     previous = (-1,-1)
     for row in data['GroupVolumes']:
         key = row['GroupIndex']
@@ -43,52 +43,19 @@ def reconstruct(event, data, layout):
         require(all(math.isfinite(v) for v in values), 'Nonfinite group volume')
         group.volumes[volume] = GroupVolume(*values)
         previous = (key,order)
-    tracks = {}
-    sentinels = {}
-    last_track = 0
-    for row in data['Tracks']:
-        key = row['ParticleID']
-        require(key > last_track and row['ParentID'] >= 0 and row['ParentID'] != key,
-                'Duplicate/invalid/out-of-order track identity')
-        expected_tag = {'e-':0,'e+':1,'gamma':2,'alpha':3}.get(row['ParticleName'],-1)
-        require(row['ParticleTag']==expected_tag, 'Invalid ParticleTag')
-        tracks[key] = TrackRecord(event,key,row['ParticleTag'],row['ParentID'],row['ParticleName'],
-                                   row['Nucleus'],row['ProcessType'])
-        sentinels[key] = row['GroupIndex']
-        last_track = key
-    previous = (-1,-1)
-    for row in data['TrackGroups']:
-        track, key = row['ParticleID'], row['GroupIndex']
-        require(track in tracks and key in groups, 'Orphan track/group relationship')
-        require((track,key)>previous, 'Duplicate/out-of-order track/group relationship')
-        require(tracks[track].particle in ('e-','e+','alpha'), 'Ignored particle has group')
-        tracks[track].group_indices.append(key)
-        groups[key].track_ids.add(track)
-        previous=(track,key)
-    for key, track in tracks.items():
-        links = track.group_indices
-        require(bool(links)==(track.particle in ('e-','e+','alpha')), 'Missing/unexpected track membership')
-        require(sentinels[key]==(-1 if not links else links[0] if len(links)==1 else -2),
-                'Track GroupIndex sentinel/relationship mismatch')
     for row in data['Groups']:
-        group=groups[row['GroupIndex']]
-        require(len(group.volumes)==row['VolumeCount'] and len(group.track_ids)==row['TrackCount'],
-                'Group relationship count mismatch')
-    return list(groups.values()), list(tracks.values())
+        require(len(groups[row['GroupIndex']].volumes)==row['VolumeCount'], 'Group relationship count mismatch')
+    return list(groups.values())
 
 
-def groups(trees, requested, layout, step_size='64 MB', track_sink=None):
+def groups(trees, requested, layout, step_size='64 MB'):
     streams = {name: iter(event_rows(tree, requested, step_size)) for name,tree in trees.items()}
     pending = {name: next(stream,None) for name,stream in streams.items()}
     while any(value is not None for value in pending.values()):
         event = min(value[0] for value in pending.values() if value is not None)
         data = {name: value[1] if value is not None and value[0]==event else []
                 for name,value in pending.items()}
-        canonical, tracks = reconstruct(event,data,layout)
-        yield from canonical
-        if track_sink is not None:
-            for track in tracks:
-                track_sink(track)
+        yield from reconstruct(event,data,layout)
         for name,value in pending.items():
             if value is not None and value[0]==event:
                 pending[name]=next(streams[name],None)

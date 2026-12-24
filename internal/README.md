@@ -122,13 +122,13 @@ python3 condor/campaign_transfer.py restore /path/to/internal-v5.tar.gz "$CYGNO_
 
 ```bash
 "$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/internal-v5" \
-  "$CYGNO_ANALYSIS_RUNS/internal-v5-measured" \
-  --scenario config/study/scenarios/measured.json
+  "$CYGNO_ANALYSIS_RUNS/internal-v5" \
+  --scenario config/study/scenarios/measured.json --scenario config/study/scenarios/optimistic.json
 ```
 
 The lens and window activities are chosen here, not in the simulation, so one
-campaign serves both [scenarios](../docs/SOURCES.md#scenarios): run it again with
-`optimistic.json` and a new output directory. The campaign must be complete,
+campaign serves both [scenarios](../docs/SOURCES.md#scenarios). The data are read once, and each
+scenario gets its own directory in the output. The campaign must be complete,
 unpacked and `compact`. The [analysis page](../docs/ANALYSIS.md) explains the results.
 
 `analysis`, `config`, `legacy`, `macros`, `study` and `validation` in this directory

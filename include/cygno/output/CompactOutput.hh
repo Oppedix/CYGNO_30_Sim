@@ -3,5 +3,4 @@
 namespace cygno::output {
 void BookCompact();
 void WriteGroup(const GroupRecord& group);
-void WriteTrack(const TrackRecord& track);
 }

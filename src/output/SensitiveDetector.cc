@@ -2,7 +2,7 @@
 #include "cygno/output/SensitiveDetector.hh"
 #include "cygno/output/HitOutput.hh"
 SensitiveDetector::SensitiveDetector(G4String name) : G4VSensitiveDetector(name),
-  compact(cygno::output::WriteGroup, cygno::output::WriteTrack) {}
+  compact(cygno::output::WriteGroup) {}
 SensitiveDetector::~SensitiveDetector() = default;
 void SensitiveDetector::Initialize(G4HCofThisEvent*) {
   if (cygno::output::CompactEnabled()) compact.EndEvent();

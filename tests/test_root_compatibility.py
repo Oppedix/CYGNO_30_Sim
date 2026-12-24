@@ -38,7 +38,7 @@ class ReferenceRootTests(unittest.TestCase):
         for name in ('SimpleProcessEvents',*cls.plotters):
             files=[source/(name+'.cpp')]
             if name=='SimpleProcessEvents':files.append(source/'ProcessEvents.cc')
-            subprocess.run(['c++','-O2','-std=c++17','-ffp-contract=off','-I'+str(cls.root),
+            subprocess.run(['c++','-O2','-std=c++17','-ffp-contract=off','-I'+str(cls.root),'-I'+str(rt.REPO/'include'),
                             *map(str,files),*flags,'-o',str(cls.root/name)],check=True,capture_output=True)
         macro=cls.root/'macro.cpp'
         macro.write_text('#include <TROOT.h>\n#include "'+str(source/'PlotSpectrum.C')+'"\n'

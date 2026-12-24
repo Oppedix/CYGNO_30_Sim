@@ -50,7 +50,7 @@ class ConstructedCampaignNotebookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, contextlib.redirect_stdout(io.StringIO()):
             root=Path(temporary)/'campaign'
             cfg,matrix,campaign=campaign_fixture(root)
-            cfg.update(layout='cygno-11x7-v1',output_mode='both',output_schema_version=1)
+            cfg.update(layout='cygno-11x7-v1',output_mode='both',output_schema_version=2)
             subprocess.run([build/'geometry_quantities',root/'quantities.tsv',cfg['layout'],root/'geometry.json','--model',cfg['model']],
                            check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             geometry=rt.read(root/'geometry.json')

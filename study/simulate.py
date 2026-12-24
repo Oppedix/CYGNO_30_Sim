@@ -52,7 +52,7 @@ def run_job(output, row, config, campaign, simulation, retry=False, cancel=None)
                     macro_sha256=hashlib.sha256(macro.encode()).hexdigest(), chain_validity='environment-preflight-passed',
                     previous_attempt=previous['attempt'] if previous else None)
     if campaign.get('schema_version',3) >= 3:
-        manifest.update(output_mode=config.get('output_mode','raw'), output_schema_version=1,
+        manifest.update(output_mode=config.get('output_mode','raw'), output_schema_version=2,
                         data_path=None, parity_status='pending-stage-b' if config.get('output_mode')=='both' else 'not-applicable')
     rt.save(path, manifest)
     try:
@@ -165,7 +165,7 @@ def schedule_jobs(output, rows, config, campaign, matrix, simulation, jobs=1, re
 
 def run(args):
     config = rt.load_config(args.config)
-    config.update(output_mode=args.output_mode, output_schema_version=1)
+    config.update(output_mode=args.output_mode, output_schema_version=2)
     if args.mode:
         config.update(mode=args.mode, primaries_per_job=2 if args.mode == 'smoke' else 10_000_000)
     if args.primaries is not None:

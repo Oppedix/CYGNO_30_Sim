@@ -15,7 +15,7 @@ import tempfile
 import unittest
 import numpy as np
 import uproot
-from analysis.common.model import Group, GroupVolume, TrackRecord
+from analysis.common.model import Group, GroupVolume
 from analysis.common.topology import SELECTIONS, selection_decisions
 from analysis.common.spectra import accumulate, group_energy, histogram_bin, window_flags, WINDOWS
 from analysis.common.reporting import CATEGORIES
@@ -69,7 +69,7 @@ def synthetic_groups():
     result = []
     event = 0
     for _, batch, _ in cases():
-        # Gamma cannot be produced as a historical compact group; oracle tests
+        # Gamma cannot be produced as a compact group; oracle tests
         # explicitly cover it, while ROOT fixtures retain the producer contract.
         span = max(g.event for g in batch)+1
         for g in batch:
@@ -138,7 +138,7 @@ def make_campaign(path, layout, model='cygno-300elj-v2', gas_bkg=False):
     config,matrix,campaign=campaign_fixture(path,model,gas_bkg)
     geom=geometry(layout)
     saved_geom=rt.read(path/'geometry.json') | geom | dict(layout=layout)
-    config.update(layout=layout,output_mode='compact',output_schema_version=1,primaries_per_job=10000)
+    config.update(layout=layout,output_mode='compact',output_schema_version=2,primaries_per_job=10000)
     campaign.update(schema_version=3,status='complete',coverage=f'{len(matrix["contributions"])}/{len(matrix["contributions"])}',job_records={})
     campaign['identity']['config']=config
     rt.save(path/'config.json',config); rt.save(path/'geometry.json',saved_geom)
@@ -158,18 +158,17 @@ def make_campaign(path, layout, model='cygno-300elj-v2', gas_bkg=False):
     for index,row in enumerate(matrix['contributions']):
         # Different per-row efficiencies are essential to test weighted categories.
         groups=copy.deepcopy(full if index%3==0 or row['id']=='Gas_C14' else [group(x=40),group(event=1)] if index%3==1 else [])
-        tracks=[]; previous=-1; group_index=0
+        previous=-1; group_index=0
         for g in groups:
             if g.event!=previous: group_index=0
-            g.group_index=group_index; g.step_count=len(g.volumes); g.track_ids={group_index+1}
-            tracks.append(TrackRecord(g.event,group_index+1,{'e-':0,'e+':1,'alpha':3}[g.particle],0,g.particle,g.nucleus,g.process,[group_index]))
+            g.group_index=group_index; g.step_count=len(g.volumes); g.track_count=1
             previous=g.event; group_index+=1
         attempt='attempt-0002' if index%2 else 'attempt-0007'
         job_path=path/'jobs'/row['id']; attempt_path=job_path/attempt
         data_path='outfiles_V2/compact_t0.root'
-        fixture(attempt_path/data_path,expected,records=[],mode='compact',requested=10000,data=tables_from_groups(groups,tracks))
+        fixture(attempt_path/data_path,expected,records=[],mode='compact',requested=10000,data=tables_from_groups(groups))
         job=dict(schema_version=3,contribution=row['id'],status='complete',campaign_fingerprint=campaign['fingerprint'],
-                 output_mode='compact',output_schema_version=1,workers=1,attempt=attempt,data_path=data_path,
+                 output_mode='compact',output_schema_version=2,workers=1,attempt=attempt,data_path=data_path,
                  requested_primaries=10000,generated_primaries=10000,
                  accounting=dict(RunID=0,RequestedEvents=10000,GeneratedPrimaries=10000,ProcessedEvents=10000,AbortedEvents=0))
         rt.save(job_path/'manifest.json',job);rt.save(attempt_path/'manifest.json',job)
@@ -439,6 +438,15 @@ int main() {
                 with uproot.open(output/'analysis.root') as f:
                     self.assertEqual(f['provenance/NormalizationScenario'].member('fTitle'),name)
                     self.assertEqual(str(f['provenance/scenario.json']),path.read_text())
+            # Both scenarios from one reading: exactly the two separate results.
+            both=self.root/f'v5-both-{gas}'
+            self.run_analysis(campaign,both,*(a for path in scenarios.values() for a in ('--scenario',str(path))))
+            self.assertEqual({p.name for p in both.iterdir()},set(scenarios))
+            for name in scenarios:
+                single=self.root/f'v5-{name}-{gas}'
+                self.check_baseline(single,both/name)
+                for file in ('summary.txt','cutflow.md','scenario.json','normalization-scenario.json'):
+                    self.assertEqual((single/file).read_bytes(),(both/name/file).read_bytes(),file)
         campaign=self.root/'v5-campaign-False'; rejected=self.root/'v5-rejected'
         original=rt.read(scenarios['measured'])
         def changed(change):
@@ -456,9 +464,14 @@ int main() {
             path=self.root/f'bad-scenario-{index}.json'; rt.save(path,document)
             rejects(message,campaign,rejected,'--scenario',path)
         rejects('needs --scenario',campaign,rejected)
-        rejects('repeated',campaign,rejected,'--scenario',path,'--scenario',path)
+        rejects('Scenario repeated: measured',campaign,rejected,*['--scenario',scenarios['measured']]*2)
+        rejects('repeated',campaign,rejected,*['--coincidence-ns','2']*2)
         v4=self.root/'v4-no-scenario'; make_campaign(v4,'cygno-11x7-v1','cygno-copper-cathode-v4')
         rejects('applies only to internal cygno-optics-v5',v4,rejected,'--scenario',scenarios['measured'])
+        # A campaign made with the grouping of the thesis is refused, not mixed with new ones.
+        config=rt.read(v4/'config.json')|dict(output_schema_version=1); rt.save(v4/'config.json',config)
+        document=rt.read(v4/'campaign.json'); document['identity']['config']=config; rt.save(v4/'campaign.json',document)
+        rejects('old grouping of the thesis',v4,rejected)
 
     def test_gas_v4_all_selections_stacks_and_rejection(self):
         campaign=self.root/'gas-campaign'

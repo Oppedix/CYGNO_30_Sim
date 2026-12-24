@@ -21,8 +21,6 @@ def report(raw_path, compact_path):
         return dict(primaries=generated,raw_hit_rows=int(hits.num_entries),
             canonical_groups=int(compact['Groups'].num_entries),
             group_volume_records=int(compact['GroupVolumes'].num_entries),
-            track_records=int(compact['Tracks'].num_entries),
-            track_group_records=int(compact['TrackGroups'].num_entries),
             raw_file_bytes=raw_bytes,compact_file_bytes=compact_bytes,
             compression_ratio=raw_bytes/compact_bytes, reduction_fraction=1-compact_bytes/raw_bytes)
 

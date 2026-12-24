@@ -1,10 +1,11 @@
-// Standalone Samuele ER analysis of a completed, unpacked compact campaign: internal, or external (single or joined).
+// Standalone ER analysis of a completed, unpacked compact campaign: internal, or external (single or joined).
 // From the repository root (ROOT built with RooFit/HS3 JSON support):
 //   g++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.cpp \
 //       -I. $(root-config --cflags --libs) -lRooFitHS3 -lRooFitJSONInterface \
 //       -o analysis/common_c++/AnalyzeCompactCampaign
-//   analysis/common_c++/AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE]
-// --scenario is required for internal cygno-optics-v5 campaigns and refused for all others.
+//   analysis/common_c++/AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE]...
+// --scenario is required for internal cygno-optics-v5 campaigns and refused for all others. Repeat it to
+// scale one reading of the data to several scenarios, each in NEW_OUTPUT_DIR/<scenario_id>.
 // Do not use -ffast-math: the order of floating-point operations is scientific input.
 // ROOT 6.40 builds without libRooFitJSONInterface: omit that library (see README).
 // ROOT's own JSON reader avoids an external JSON dependency. No Geant4 is needed.
@@ -265,9 +266,8 @@ void exportOverlay(const fs::path& stem, const TH1D& initial, const TH1D& final,
     saveFigure(canvas,stem);
 }
 
-// A historical Group is Samuele's inherited spectral bookkeeping object.
-// It is not guaranteed to correspond one-to-one to a physical interaction
-// or one Geant4 track. A detector candidate here is an ER group passing cuts.
+// A group is one electron or positron with every electron it knocks out. It is one
+// detector candidate if it passes the cuts.
 struct Site {
     double x, y, z, timeNs;
 };
@@ -334,10 +334,10 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
     require(bool(report), "Cannot create cutflow.md");
     report << std::setprecision(17)
            << "# Detector-topology cut flow\n\n"
-           << "A historical Group is Samuele's inherited spectral bookkeeping object. "
-           << "It is not guaranteed to correspond one-to-one to a physical interaction or one Geant4 track. "
+           << "A group is one electron or positron with every electron it knocks out, directly or through others. "
+           << "This is not the grouping rule of the thesis (docs/ANALYSIS.md). "
            << "One Geant4 event can contain several groups; each selected ER group is a detector candidate.\n\n"
-           << "Three nested selections: all final e-/e+ groups; historical first-position 20 mm fiducial cut; "
+           << "Three nested selections: all final e-/e+ groups; first-position 20 mm fiducial cut; "
            << "then no prompt spatially separated site in another ER group. "
            << "A site is a gas volume with total deposited energy > 0; zero-energy touches do not veto.\n\n"
            << "Coincidence window: **" << parameters.coincidenceNs << " ns** (inclusive dt <= window; default 1 ns). "
@@ -347,15 +347,14 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
            << "FirstHitTime_ns is event-relative, with no absolute timing relation between independent primaries. "
            << "This is an idealized prompt-coincidence feasibility study, not a complete CYGNO timing/reconstruction model. "
            << "Low expected background rates motivate neglecting accidental coincidences between independent physical events. "
-           << "Prompt spatial multi-site / Compton-like topology does not establish a Compton interaction; no MC-truth process "
-           << "or ancestry cut is used.\n\n"
+           << "Prompt spatial multi-site / Compton-like topology does not establish a Compton interaction. The groups use "
+           << "which electron knocked out which, the cuts use no MC truth.\n\n"
            << "Compact stores only the first position/time for each group × gas volume (including a zero-energy first step). "
            << "It can identify separated groups and within-event coincidence, but cannot recover "
-           << "distinct physical sites compressed into the SAME historical group AND gas volume. "
-           << "No campaign rerun or schema change is needed.\n\n"
+           << "distinct physical sites compressed into the SAME group AND gas volume.\n\n"
            << "A group that crosses modules counts once and is kept, as if the reconstruction joined its tracks. "
            << "The coincidence cut must be evaluated on signal: a recoil electron can make X-rays or bremsstrahlung.\n\n"
-           << "Tables use the full `all` energy window, including histogram flows. Expected events/year retain the historical "
+           << "Tables use the full `all` energy window, including histogram flows. Expected events/year keep the "
            << "ER-group counting convention, not unique primary-event counts. Step efficiency = selected annual rate / "
            << "previous-stage annual rate; cumulative efficiency = selected annual rate / no-cut annual rate. "
            << "No-cut efficiencies are 100% for nonzero denominators; zero denominators are n/a. "
@@ -406,7 +405,7 @@ void writeCutflow(const fs::path& path, const std::vector<Contribution>& results
     require(bool(report), "Cut-flow write failure");
 }
 
-// One compact ROOT file into one contribution: identity, accounting, historical
+// One compact ROOT file into one contribution: identity, accounting,
 // e-/e+ groups and the three nested selections. The caller sets the scale.
 struct FileIdentity {
     std::string layout, geometryHash, model, policy, outputFormat;
@@ -425,14 +424,16 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
             stringField(metadata, "DetectorModel") == expected.model && stringField(metadata, "SourcePolicy") == expected.policy,
             "ROOT/campaign scientific identity mismatch: " + result.id);
     auto& outputMetadata = tree(input, "OutputMetadata", true);
+    require(stringField(outputMetadata, "CompactProcessingVersion") != "event-boundaries-and-eof-v2",
+            "This campaign has the old grouping of the thesis (docs/ANALYSIS.md): analyse it with commit dfa2d6f, or simulate it again");
     require(stringField(outputMetadata, "OutputFormat") == expected.outputFormat &&
-            stringField(outputMetadata, "CompactProcessingVersion") == "event-boundaries-and-eof-v2" &&
+            stringField(outputMetadata, "CompactProcessingVersion") == "one-group-per-electron-v3" &&
             stringField(outputMetadata, "TimingDefinition") ==
                 "pre-step global time / ns; Geant4 event-relative, not inter-event time",
             "Unsupported ROOT compact format");
     int schema = 0;
     branch(outputMetadata, "OutputSchemaVersion", "Int_t", &schema);
-    require(outputMetadata.GetEntry(0) > 0 && schema == 1, "Unsupported ROOT schema");
+    require(outputMetadata.GetEntry(0) > 0 && schema == 2, "Unsupported ROOT schema");
     auto& accounting = tree(input, "RunAccounting", true);
     std::array<int, 5> actual{};
     for (size_t i = 0; i < actual.size(); ++i) branch(accounting, accountingNames[i], "Int_t", &actual[i]);
@@ -474,12 +475,12 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
     int previousEvent = -1, previousGroup = -1;
     std::vector<ERGroup> eventGroups; // At most ONE event, never a run-sized map.
     // A fixed, tiny stamp array checks duplicate gas copies without allocating
-    // a container for every group. Tracks/TrackGroups are never opened.
+    // a container for every group.
     std::vector<Long64_t> seenGas(gasCenters.size(), -1);
     for (Long64_t entry = 0; entry < groups.GetEntries(); ++entry) {
         // GetEntry reads this row's activated branches into the bound variables.
         require(groups.GetEntry(entry) > 0, "Cannot read Groups entry");
-        ++result.processed; // Includes alpha-labeled historical groups.
+        ++result.processed; // Includes alpha groups.
         require(event >= 0 && event < result.generated && event >= previousEvent &&
                 groupIndex == (event == previousEvent ? previousGroup + 1 : 0), "Invalid group identity/order");
         if (event != previousEvent) {
@@ -493,8 +494,7 @@ void processFile(const fs::path& dataPath, const FileIdentity& expected, Contrib
         const char* name = static_cast<TLeafC*>(particle)->GetValueString();
         const bool accepted = std::strcmp(name, "e-") == 0 || std::strcmp(name, "e+") == 0;
         if (!accepted) {
-            // Stored groups already implement the historical state machine.
-            // Skip their consecutive volume rows; there is nothing to regroup.
+            // The simulation already made the groups. Skip the consecutive volume rows.
             nextVolume += volumeCount;
             continue;
         }
@@ -601,12 +601,13 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             << "\nFingerprint: " << report.fingerprint << "\nCoverage: " << coverage << "\n"
             << report.scaleConvention << "\n"
             << "Windows: all; E>10; 10<E<=400; E<0; 0<=E<2000; E>=2000 (keV)\n"
-            << "Errors: Poisson historical-group counts; no assay/geometry uncertainty.\n"
+            << "Errors: Poisson group counts; no assay/geometry uncertainty.\n"
             << "Trusted completed campaign: no artifact hashing or track relationship validation.\n\n";
-    summary << "Topology: " << topologyCaption.str()
+    summary << "Grouping: one group per electron (one-group-per-electron-v3), not the rule of the thesis.\n"
+            << "Topology: " << topologyCaption.str()
             << "; idealized prompt spatial multi-site / Compton-like topology, ER partners only.\n"
             << "Site: gas volume with total deposit > 0; a group may have several.\n"
-            << "Compact blind spot: distinct sites in the same historical group AND gas volume.\n\n";
+            << "Compact blind spot: distinct sites in the same group AND gas volume.\n\n";
     auto* provenance = output.mkdir("provenance");
     provenance->cd();
     TNamed("CampaignPath", campaignPath.c_str()).Write();
@@ -946,17 +947,17 @@ int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, co
 }
 
 int main(int argc, char** argv) try {
-    require(argc == 3 || argc == 5 || argc == 7,
-            "Usage: AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE] "
-            "(default 1 ns; a scenario is required for internal cygno-optics-v5 campaigns only)");
+    require(argc >= 3 && argc % 2 == 1,
+            "Usage: AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR [--coincidence-ns VALUE] [--scenario FILE]... "
+            "(default 1 ns; scenarios are required for internal cygno-optics-v5 campaigns only)");
     TopologyParameters parameters;
-    std::string scenarioPath;
-    std::set<std::string> options;
+    std::vector<std::string> scenarioPaths;
+    bool windowGiven = false;
     for (int i = 3; i < argc; i += 2) {
         const std::string option = argv[i];
-        require((option == "--coincidence-ns" || option == "--scenario") && options.insert(option).second,
-                "Unknown or repeated analysis option");
-        if (option == "--scenario") { scenarioPath = argv[i + 1]; continue; }
+        if (option == "--scenario") { scenarioPaths.push_back(argv[i + 1]); continue; }
+        require(option == "--coincidence-ns" && !windowGiven, "Unknown or repeated analysis option");
+        windowGiven = true;
         size_t used = 0;
         parameters.coincidenceNs = std::stod(argv[i + 1], &used);
         require(used == std::strlen(argv[i + 1]) && std::isfinite(parameters.coincidenceNs) &&
@@ -979,7 +980,7 @@ int main(int argc, char** argv) try {
     const auto campaignDocument = readJson(campaignPath / "campaign.json");
     if (campaignDocument->rootnode().has_child("external_campaign_version") ||
         campaignDocument->rootnode().has_child("external_join_version")) {
-        require(!options.count("--scenario"), "--scenario applies only to internal cygno-optics-v5 campaigns");
+        require(scenarioPaths.empty(), "--scenario applies only to internal cygno-optics-v5 campaigns");
         return analyzeExternal(campaignPath, outputPath, campaignDocument->rootnode(), parameters, topologyCaption.str());
     }
     const auto configDocument = readJson(campaignPath / "config.json");
@@ -993,8 +994,10 @@ int main(int argc, char** argv) try {
     require(integer(campaign["schema_version"]) == 3 && campaign["stage"].val() == "simulation" &&
             campaign["status"].val() == "complete" ,
             "Expected a completed schema-3, source-matrix simulation campaign");
-    require(config["output_mode"].val() == "compact" && integer(config["output_schema_version"]) == 1,
-            "This analysis requires output_mode=compact, schema 1");
+    require(integer(config["output_schema_version"]) != 1,
+            "This campaign has the old grouping of the thesis (docs/ANALYSIS.md): analyse it with commit dfa2d6f, or simulate it again");
+    require(config["output_mode"].val() == "compact" && integer(config["output_schema_version"]) == 2,
+            "This analysis requires output_mode=compact, schema 2");
     require(jsonText(config) == jsonText(campaign["identity"]["config"]) &&
             jsonText(matrix) == jsonText(campaign["identity"]["matrix"]), "Campaign snapshot disagreement");
     const std::string layout = config["layout"].val();
@@ -1013,7 +1016,7 @@ int main(int argc, char** argv) try {
     require(!config.has_child("gas_bkg") || config["gas_bkg"].val() == "yes" || config["gas_bkg"].val() == "no",
             "Invalid gas flag");
     require(!gasBkg || copperCathode, "Gas backgrounds require v4 or v5");
-    require(options.count("--scenario") == v5, v5
+    require(scenarioPaths.empty() != v5, v5
             ? "cygno-optics-v5 needs --scenario FILE (for example config/study/scenarios/measured.json)"
             : "--scenario applies only to internal cygno-optics-v5 campaigns");
     if (v5) { categories.push_back("Windows"); categories.push_back("Lens Barrels"); }
@@ -1074,30 +1077,39 @@ int main(int argc, char** argv) try {
             "Expected all canonical matrix contributions and job records");
 
     // A scenario supplies exactly the activities the matrix leaves open, never a fixed one.
-    std::string scenarioId = matrixId, scenarioText, copperAssumption;
-    std::map<std::string, double> scenarioActivities;
+    struct Scenario {
+        std::string id, text;
+        std::map<std::string, double> activities;
+    };
+    std::vector<Scenario> scenarios;
+    std::string copperAssumption;
     if (v5) {
-        scenarioText = readText(scenarioPath);
         copperAssumption = matrix["provenance"]["copper_assumption"].val();
         require(!copperAssumption.empty(), "v5 matrix lacks its copper assumption");
-        const auto document = readJson(scenarioPath);
+    } else scenarios.push_back({matrixId, "", {}});
+    for (const auto& path : scenarioPaths) {
+        Scenario item;
+        item.text = readText(path);
+        const auto document = readJson(path);
         const auto& scenario = document->rootnode();
-        scenarioId = scenario["scenario_id"].val();
+        item.id = scenario["scenario_id"].val();
         require(integer(scenario["schema_version"]) == 1 && scenario["detector_model"].val() == model &&
-                !scenarioId.empty() && scenarioId.find_first_not_of(
+                !item.id.empty() && item.id.find_first_not_of(
                 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == std::string::npos,
-                "Invalid activity scenario identity: " + scenarioPath);
+                "Invalid activity scenario identity: " + path);
+        for (const auto& other : scenarios) require(other.id != item.id, "Scenario repeated: " + item.id);
         for (const auto& entry : scenario["activities"].children()) {
             const double activity = number(entry["activity_Bq_kg"]);
             require(activity > 0. && !entry["basis"].val().empty() && !entry["source"].val().empty(),
                     "Scenario activity needs a positive value, basis and source: " + entry.key());
-            require(scenarioActivities.emplace(entry.key(), activity).second, "Repeated scenario activity: " + entry.key());
+            require(item.activities.emplace(entry.key(), activity).second, "Repeated scenario activity: " + entry.key());
         }
         std::set<std::string> open;
         for (const auto& row : rows.children()) if (!row.has_child("activity")) open.insert(row["id"].val());
-        for (const auto& [id,activity] : scenarioActivities)
+        for (const auto& [id,activity] : item.activities)
             require(open.erase(id) == 1, "Scenario activity is not an open matrix row: " + id);
         require(open.empty(), "Scenario lacks an activity for " + (open.empty() ? "" : *open.begin()));
+        scenarios.push_back(std::move(item));
     }
 
     // ------------------------------------------------------------
@@ -1220,7 +1232,7 @@ int main(int argc, char** argv) try {
         const bool open = scenarioMaterials.count(component) > 0;
         require(row.has_child("activity") != open, "Unexpected fixed or missing matrix activity: " + result.id);
         if (open) require(row["activity_basis"].val() == "scenario", "Wrong scenario row basis: " + result.id);
-        result.activity = open ? scenarioActivities.at(result.id) : number(row["activity"]);
+        result.activity = open ? scenarios.front().activities.at(result.id) : number(row["activity"]);
         if (acrylic && (result.category == "GEMs" || result.category == "Cathodes" ||
                         (copperCathode && component == "Vessel") || component == "LensBarrel")) {
             const bool core = component == "GEMsPolyimide" || component == "CathodesPolyimide";
@@ -1282,7 +1294,7 @@ int main(int argc, char** argv) try {
                 job["campaign_fingerprint"].val() == campaign["fingerprint"].val() &&
                 jsonText(job) == jsonText(campaign["job_records"][result.id]), "Incomplete/mixed job: " + result.id);
         require(integer(job["schema_version"]) == 3 && job["output_mode"].val() == "compact" &&
-                integer(job["output_schema_version"]) == 1 && integer(job["workers"]) == 1,
+                integer(job["output_schema_version"]) == 2 && integer(job["workers"]) == 1,
                 "Invalid compact job contract: " + result.id);
         const auto attempt = inside(directory, job["attempt"].val());
         const auto attemptDocument = readJson(attempt / "manifest.json");
@@ -1300,28 +1312,35 @@ int main(int argc, char** argv) try {
                     actual[2] == integer(job["generated_primaries"]), "Invalid/incomplete generated-primary accounting");
         });
 
-        // ------------------------------------------------------------
-        // 6. Normalize each contribution
-        // ------------------------------------------------------------
-        // Left-to-right multiplication is identical to common/normalization.py.
-        // The denominator is measured accounting, never an assumed run request.
-        result.scale = result.activity * result.quantity * 60 * 60 * 24 * 365 / result.generated;
-        require(std::isfinite(result.scale), "Nonfinite normalization scale");
         std::cout << "  groups=" << result.processed << ", ER=" << result.counts[0][0]
                   << ", fiducial=" << result.counts[1][0] << ", generated=" << result.generated << std::endl;
         results.push_back(std::move(result));
     }
     require(categoryNames.size() == categories.size(), "Missing reporting category");
 
-    return writeReport({campaignPath, outputPath, layout, campaign["fingerprint"].val(), coverage,
-                        "Internal radioactivity",
-                        layout + " | " + config["mode"].val() + " | " + coverage + " contributions | physics unvalidated" +
-                            (v5 ? " | scenario " + scenarioId : acrylic ? " | " + scenarioId : ""),
-                        "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
-                        {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
-                         "20 mm fiducial + prompt multi-site veto"},
-                        scenarioId, model, matrixId, scenarioText, copperAssumption, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
-                       results, parameters, topologyCaption.str());
+    for (const auto& scenario : scenarios) {
+        // ------------------------------------------------------------
+        // 6. Normalize each contribution
+        // ------------------------------------------------------------
+        // Left-to-right multiplication is identical to common/normalization.py.
+        // The denominator is measured accounting, never an assumed run request.
+        for (auto& result : results) {
+            const auto open = scenario.activities.find(result.id);
+            if (open != scenario.activities.end()) result.activity = open->second;
+            result.scale = result.activity * result.quantity * 60 * 60 * 24 * 365 / result.generated;
+            require(std::isfinite(result.scale), "Nonfinite normalization scale");
+        }
+        writeReport({campaignPath, scenarios.size() > 1 ? outputPath / scenario.id : outputPath,
+                     layout, campaign["fingerprint"].val(), coverage, "Internal radioactivity",
+                     layout + " | " + config["mode"].val() + " | " + coverage + " contributions | physics unvalidated" +
+                         (v5 ? " | scenario " + scenario.id : acrylic ? " | " + scenario.id : ""),
+                     "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
+                     {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
+                      "20 mm fiducial + prompt multi-site veto"},
+                     scenario.id, model, matrixId, scenario.text, copperAssumption,
+                     {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
+                    results, parameters, topologyCaption.str());
+    }
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "AnalyzeCompactCampaign: " << error.what() << '\n';

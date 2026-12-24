@@ -133,14 +133,14 @@ elif mode=='transport':
         assert sum(accounting(path,events) for path in files)==events
         from compare_hits import read_hits
         results[case]={p.name:len(read_hits(p)[1]) for p in files}
-    # Each output mode must reset rows, group indices, tracks and accounting
+    # Each output mode must reset rows, group indices and accounting
     # between runs. Use production pure readers with PyROOT-extracted records:
     # these CTest checks still need no uproot/numpy installation.
     import ROOT
     from analysis.compact.io import SCHEMAS
     from analysis.compact.preprocess import reconstruct
     from analysis.raw.preprocess import groups
-    from analysis.common.io import TIMING_DEFINITION, PROCESSING_VERSION
+    from analysis.common.io import TIMING_DEFINITION, PROCESSING_VERSION, OUTPUT_SCHEMA_VERSION
 
     def records(tree):
         leaves=list(tree.GetListOfLeaves())
@@ -155,12 +155,10 @@ elif mode=='transport':
     def raw_groups(path):
         file=ROOT.TFile.Open(str(path))
         rows=records(file.Get('Hits'));file.Close()
-        tracks=[]
-        canonical=list(groups([{key:[row[key] for row in rows] for key in rows[0]}],tracks.append)) if rows else []
-        return canonical,tracks
+        return list(groups([{key:[row[key] for row in rows] for key in rows[0]}])) if rows else []
 
     baseline=out/f'smoke/outfiles_V2/cleanup_smoke{suffix}.root'
-    baseline_groups,baseline_tracks=raw_groups(baseline)
+    baseline_groups=raw_groups(baseline)
     for output_mode in ('raw','compact','both'):
         multi=out/('multi-'+output_mode);multi.mkdir()
         text=(repo/'validation/macros/smoke.mac').read_text()
@@ -178,7 +176,7 @@ elif mode=='transport':
             keys=[key.GetName() for key in file.GetListOfKeys()]
             assert len(keys)==len(expected) and set(keys)==expected,(output_mode,keys)
             metadata=records(file.Get('OutputMetadata'))
-            assert metadata==[dict(OutputFormat=output_mode,OutputSchemaVersion=1,
+            assert metadata==[dict(OutputFormat=output_mode,OutputSchemaVersion=OUTPUT_SCHEMA_VERSION,
                 TimingDefinition=TIMING_DEFINITION,CompactProcessingVersion=PROCESSING_VERSION)]
             check_identity(path,'cygno-5x5x3-v1')
             assert accounting(path,requested,0 if name=='first' else 1)==requested
@@ -187,20 +185,17 @@ elif mode=='transport':
                 for tree,rows in data.items():
                     assert all(0<=row['EventNumber']<requested for row in rows),(tree,name)
                     assert [r['EventNumber'] for r in rows]==sorted(r['EventNumber'] for r in rows)
-                canonical,tracks=[],[]
+                canonical=[]
                 for event in range(requested):
-                    g,t=reconstruct(event,{key:[r for r in rows if r['EventNumber']==event]
-                                           for key,rows in data.items()},'cygno-5x5x3-v1')
-                    canonical.extend(g);tracks.extend(t)
-                if name=='first':
-                    assert canonical==baseline_groups and tracks==baseline_tracks
-                if output_mode=='both':
-                    assert (canonical,tracks)==raw_groups(path)
+                    canonical.extend(reconstruct(event,{key:[r for r in rows if r['EventNumber']==event]
+                                                        for key,rows in data.items()},'cygno-5x5x3-v1'))
+                if name=='first': assert canonical==baseline_groups
+                if output_mode=='both': assert canonical==raw_groups(path)
             file.Close()
             if output_mode!='compact':
                 check(str(out/'placements.tsv'),requested,[str(path)])
                 if name=='first': assert read_hits(path)==read_hits(baseline)
-        results['multiple_runs_'+output_mode]='first matches fresh transport; second has reset rows, event/group/track keys and accounting'
+        results['multiple_runs_'+output_mode]='first matches fresh transport; second has reset rows, event/group keys and accounting'
     (out/'results.json').write_text(json.dumps(results,indent=2));print(json.dumps(results,indent=2))
 elif mode=='bi212':
     out=Path(tempfile.mkdtemp(prefix='bi212-',dir=root))

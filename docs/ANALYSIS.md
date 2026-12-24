@@ -9,24 +9,53 @@ per year, after three cuts applied one after the other.
 
 ## Groups
 
-Geant4 gives many small steps. The simulation joins them into **groups**, following the
-method of Samuele's thesis:
+Geant4 gives many small steps. The simulation joins them into **groups**: **one group per electron**.
 
-- Only steps of electrons, positrons and alpha particles in the drift gas are used.
-- Consecutive steps of one event stay in the same group while the process that created the particle
-  and the last nucleus stay the same. Steps of ionization electrons also continue the current
-  group; after the first of them, only ionization steps do. Any other step starts a new group.
-- A group never continues into the next event.
+- A group is one electron that comes from a decay, a Compton scatter or an absorbed photon, plus **all the electrons it knocks
+  out** of the gas, directly or through other electrons. An alpha with the electrons it knocks out is a group too.
+- A photon that is absorbed elsewhere starts a group of its own. A gamma that scatters twice gives two groups.
+- Electrons made together at the same point, like a photoelectron and its Auger electrons, are one group.
+- If the parent never entered the gas, the electrons it knocked into the gas are one group.
+- Only steps in the drift gas are used, and a group never continues into the next event.
 - For each gas volume it touches, a group stores the total energy, and the position and time of its
   **first** step.
 
-The spectra use groups labelled e− or e+. An alpha with its ionization electrons stays an alpha group, which is
-stored but not plotted. The energy
+The spectra use groups labelled e− or e+. Alpha groups are stored but not plotted. The energy
 is the sum over the gas volumes of the group.
 
-A group is **not** a track, an interaction or a decay. One decay often gives several groups, so the rates are
+A group is **not** a decay. One decay often gives several groups, so the rates are
 **groups per year, not decays or gammas per year**. The stored nucleus is the last one that Geant4
 followed, which need not be the parent.
+
+### Difference from the thesis
+
+Samuele's thesis, and this code until 24 December 2026, used another rule. A knocked-out electron was counted in the group
+that came **just before it in the file**, not in the group of the electron that knocked it out. The two differ when a photon
+is absorbed in between:
+
+| Order in the file | What happens | Thesis | Now |
+|---|---|---|---|
+| 1 | an electron leaves the wall | group 1 | group 1 |
+| 2 | it knocks out some electrons | group 1 | group 1 |
+| 3 | a photon it emitted is absorbed in the gas and frees an electron | group 2 | group 2 |
+| 4 | more electrons knocked out by the **first** electron | **group 2** | **group 1** |
+
+So the thesis rule split about 4% of the electron tracks in two. The second piece of a track that starts at the wall often seems to start inside
+the gas, and then passes the fiducial cut. In a test with v5, 10–400 keV, the same simulated decays gave:
+
+| Source | After the fiducial cut: thesis | now | After all cuts: thesis | now |
+|---|---:|---:|---:|---:|
+| K40, cathodes | 240 | 19 | 6 | 6 |
+| Bi210 (U238 chain), cathodes | 197 | 12 | 2 | 2 |
+| Tl208 (Th232 chain), cathodes | 399 | 209 | 45 | 45 |
+| Tl208, field-cage supports | 391 | 212 | 48 | 47 |
+| Tl208, silica lenses | 485 | 462 | 422 | 419 |
+
+- The present numbers agree with a reference that uses only positions and joins all deposits closer than 10 mm.
+- **Fiducial rates made with the thesis rule are too high** for sources near the gas. Figure 7.6 of the thesis
+  was made with that rule. The rates after all cuts are almost the same, because the coincidence cut removes the pieces.
+- Old files store only the sum of each group, so they cannot be corrected. The analyzer refuses them; commit `dfa2d6f` still
+  analyses them with the old rule.
 
 ## Cuts
 
@@ -45,27 +74,25 @@ followed, which need not be the parent.
   use the same value to compare with them.
 - Cut 3 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
 - Until 24 December 2026 there was one more cut: the group had to stay in a single gas volume. It was removed because its
-  signal loss depends strongly on the energy (below). Final rates made with it cannot be compared with the present ones.
+  signal loss depends strongly on the energy: nothing up to 100 keV, 12% at 300 keV, 52% at 600 keV. Final rates made with
+  it cannot be compared with the present ones.
 
 **Limits of cut 3.** 1 ns and 10 mm are assumptions for a feasibility study, not the
 resolution of the detector. In U238 and Th232 chains the cut [rejects about 1% too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
-Coincidences between independent decays are neglected, because we expect a low rate. Two separate deposits that end up in the same group and the same gas volume
-cannot be told apart. An electron that crosses two modules counts as one group: this assumes that the
+Coincidences between independent decays are neglected, because we expect a low rate. An electron that crosses two modules counts as one group: this assumes that the
 reconstruction joins its two tracks, otherwise the real cut would reject it.
 
 ### Signal loss
 
-Cut 2 keeps 80.4% of the gas. The rest was measured with single electrons released uniformly in the v5 gas (52,000 per energy,
-26 directions, 10,000 ns), as a share of those that pass cut 2:
+Cut 2 keeps 80.4% of the gas. The loss to cut 3 was measured with single electrons released uniformly in the v5 gas (26,000 per
+energy, 26 directions, 10,000 ns), as a share of those that pass cut 2:
 
 | Electron energy (keV) | 25 | 50 | 100 | 200 | 300 | 400 | 600 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Lost to cut 3 | 0.2% | 1.7% | 4.4% | 4.0% | 3.6% | 3.3% | 3.8% |
-| Lost to the removed single-volume cut | 0% | 0% | 0% | 2.4% | 12% | 26% | 52% |
+| Lost to cut 3 | 0.2% | 1.8% | 4.5% | 3.9% | 3.6% | 3.4% | 3.7% |
 
-About 90% of the loss to cut 3 comes from how groups are built, not from a second deposit. An atomic X-ray or a bremsstrahlung
-photon is absorbed in the gas and starts a new group, which also takes secondary electrons of the original track. A real
-detector would see one track there, so the real loss should be smaller.
+Most of these (63–88%) are lost only because of a deposit below 1 keV, usually an atomic X-ray. It is absorbed near the track, but
+often more than 10 mm from the point where the track **starts**, and only that point is stored. A real detector would see one track, so the real loss should be smaller.
 
 ## Energy windows and histograms
 

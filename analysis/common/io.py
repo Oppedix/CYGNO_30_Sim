@@ -28,8 +28,8 @@ def scientific_header(file, expected, requested):
 
 
 
-OUTPUT_SCHEMA_VERSION = 1
-PROCESSING_VERSION = 'event-boundaries-and-eof-v2'
+OUTPUT_SCHEMA_VERSION = 2
+PROCESSING_VERSION = 'one-group-per-electron-v3'
 TIMING_DEFINITION = 'pre-step global time / ns; Geant4 event-relative, not inter-event time'
 FORMAT_SCHEMA = dict(OutputFormat='string', OutputSchemaVersion='int32', TimingDefinition='string',
                      CompactProcessingVersion='string')
@@ -38,7 +38,7 @@ FORMAT_SCHEMA = dict(OutputFormat='string', OutputSchemaVersion='int32', TimingD
 def output_metadata(file, expected_mode=None, expected_version=None):
     if 'OutputMetadata' not in file:
         # Explicit legacy contract: old 12-column raw files only; schema checked by raw reader.
-        require('Hits' in file and not any(k in file for k in ('Groups','GroupVolumes','Tracks','TrackGroups')),
+        require('Hits' in file and not any(k in file for k in ('Groups','GroupVolumes')),
                 'Missing output metadata for compact format')
         result = dict(OutputFormat='raw', OutputSchemaVersion=0, TimingDefinition='unavailable',
                       CompactProcessingVersion=PROCESSING_VERSION)
@@ -46,12 +46,14 @@ def output_metadata(file, expected_mode=None, expected_version=None):
         values = tree(file, 'OutputMetadata', FORMAT_SCHEMA, one=True).arrays(library='np')
         result = {key: int(v[0]) if key=='OutputSchemaVersion' else str(v[0]) for key,v in values.items()}
         require(result['OutputFormat'] in ('raw','compact','both'), 'Unknown output format')
+        require(result['OutputSchemaVersion']!=1, 'This file has the old grouping of the thesis: '
+                'analyse it with commit dfa2d6f, or simulate it again')
         require(result['OutputSchemaVersion']==OUTPUT_SCHEMA_VERSION, 'Unsupported output schema version')
         require(result['TimingDefinition']==TIMING_DEFINITION and
                 result['CompactProcessingVersion']==PROCESSING_VERSION, 'Unsupported timing/processing definition')
         mode=result['OutputFormat']
         require(('Hits' in file)==(mode!='compact'), 'Hits/output format disagreement')
-        for key in ('Groups','GroupVolumes','Tracks','TrackGroups'):
+        for key in ('Groups','GroupVolumes'):
             require((key in file)==(mode!='raw'), key+'/output format disagreement')
     if expected_mode is not None:
         require(result['OutputFormat']==expected_mode, 'Output mode/manifest mismatch')

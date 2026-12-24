@@ -75,7 +75,7 @@ class GasTests(unittest.TestCase):
             for mode in ('raw','compact','both'):
                 root = base/mode
                 config, matrix, campaign = campaign_fixture(root, MODEL, True)
-                config.update(output_mode=mode, output_schema_version=1)
+                config.update(output_mode=mode, output_schema_version=2)
                 rt.save(root/'config.json', config)
                 campaign.update(schema_version=3, fingerprint=rt.object_digest(campaign['identity']))
                 campaign['snapshots']['config.json'] = rt.digest(root/'config.json')

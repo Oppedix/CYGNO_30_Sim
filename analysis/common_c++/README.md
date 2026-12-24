@@ -34,16 +34,15 @@ c++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.
 ## Run
 
 ```text
-AnalyzeCompactCampaign CAMPAIGN NEW_OUTPUT [--scenario FILE] [--coincidence-ns VALUE]
+AnalyzeCompactCampaign CAMPAIGN NEW_OUTPUT [--scenario FILE]... [--coincidence-ns VALUE]
 ```
 
-An internal campaign, once per scenario:
+An internal campaign with both scenarios. The results go to `internal-v5/measured` and `internal-v5/optimistic`:
 
 ```bash
-for s in measured optimistic; do
-  "$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/internal-v5" \
-    "$CYGNO_ANALYSIS_RUNS/internal-v5-$s" --scenario config/study/scenarios/$s.json
-done
+"$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/internal-v5" \
+  "$CYGNO_ANALYSIS_RUNS/internal-v5" \
+  --scenario config/study/scenarios/measured.json --scenario config/study/scenarios/optimistic.json
 ```
 
 An external campaign or join:
@@ -57,14 +56,14 @@ An external campaign or join:
 |---|---|
 | `CAMPAIGN` | directory of a **complete, unpacked** campaign; internal: `compact` only, external: `compact` or `both` |
 | `NEW_OUTPUT` | a directory that does not exist yet, outside the campaign |
-| `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models |
+| `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models. With one scenario the results are directly in `NEW_OUTPUT`; with more, each is in `NEW_OUTPUT/<scenario>` |
 | `--coincidence-ns VALUE` | time window of [cut 3](../../docs/ANALYSIS.md#cuts); default 1 ns, our production results use 10000 |
 
 The campaign is not changed. Exit code 0 is success, 1 is an error with a message. The output is
-first written to `NEW_OUTPUT.partial` and renamed at the end; after a failure, delete that
-directory and try again.
+first written to a directory ending in `.partial` and renamed at the end; after a failure, delete
+`NEW_OUTPUT` and `NEW_OUTPUT.partial` and try again.
 
-With two scenarios the simulated counts are identical. Only the scales of the 12 lens and
+Several scenarios take one reading of the data. The simulated counts are identical; only the scales of the 12 lens and
 window contributions change.
 
 ## Output files
@@ -105,7 +104,7 @@ In the spectra, the underflow and overflow bins are in counts per year, not per 
 Example, in ROOT started from `$CYGNO_ANALYSIS_RUNS`:
 
 ```cpp
-TFile f("internal-v5-measured/analysis.root");
+TFile f("internal-v5/measured/analysis.root");
 f.Get<TH1D>("no_cut/total")->Draw("HIST");
 f.Get<TTree>("SelectionEnergyWindows")->Scan("Contribution:Count:RatePerYear",
     "Selection==\"fiducial_20mm\" && Window==\"gt10_le400\"");

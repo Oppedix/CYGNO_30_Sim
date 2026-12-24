@@ -29,7 +29,7 @@ Where things are in the code, what happens in one event, and what to edit for th
    wanted nucleus and remembers the last nucleus.
 4. For every step in a drift volume, `SensitiveDetector` makes one `StepRecord`. In raw mode it is written; in
    compact mode `CompactAccumulator` adds it to a [group](ANALYSIS.md#groups).
-5. At the end of the event the last group is written. At the end of the run `RunAction` writes the metadata and prints the
+5. At the end of the event its groups are written. At the end of the run `RunAction` writes the metadata and prints the
    number of events, which the runner checks.
 
 Around this, the runner (`study/simulate.py` or `external/study/simulate.py`) writes the macros, starts one process per job and records
@@ -53,6 +53,7 @@ with new ones: start new campaigns.
 | a layout | `BuildModuleLayout` in `common/DetectorGeometry.hh`, `LAYOUT_MODULE_COUNTS` in `study/source_matrix.py`, a new config | update GEOMETRY.md; `ctest -R layout`. Give it a new name. Modules cannot be rotated |
 | the size of a shield | `common/ExternalGeometry.hh` | update [PHYSICS.md](../external/docs/PHYSICS.md); `ctest -R external` |
 | the hall flux or spectrum | copy a file in `external/config/`, with a new `id` | `tests/test_external.py`; new external campaign |
+| the grouping | `include/cygno/output/CompactAccumulator.hh`, and the same rule in `analysis/raw/preprocess.py`; a new `processingVersion` in `StepRecord.hh`, `analysis/common/io.py` and the analyzer | update [ANALYSIS.md](ANALYSIS.md#groups); `tests/test_compact.py`; new campaign |
 | an analysis cut | section 5 and `fillEvent` in `analysis/common_c++/AnalyzeCompactCampaign.cpp`, and the same rule in `analysis/common/topology.py` or `spectra.py` | update [ANALYSIS.md](ANALYSIS.md); `tests/test_topology.py`, `tests/test_external.py`; analyse again |
 | the pictures or the materials page | `visuals/make_visuals.py`, `visuals/materials.py` | `python3 visuals/make_visuals.py --build BUILD` |
 | a documentation page | the page; each fact is written in one place only, other pages link to it | `python3 -m unittest discover -s tests -p test_docs.py` |

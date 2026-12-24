@@ -1,7 +1,7 @@
 """External identity checks, then the internal raw/compact reader and grouping."""
 import math
 from analysis.common.inputs import canonical_input
-from analysis.common.io import tree
+from analysis.common.io import OUTPUT_SCHEMA_VERSION, tree
 from external.study.config import PHYSICS
 from study.source_matrix import require
 
@@ -24,7 +24,7 @@ def canonical(file,campaign,geometry,step_size='64 MB',reference_sink=None):
     identity=campaign['identity'];cfg=identity['config']
     expected=dict(layout=cfg['layout'],model=cfg.get('model','cygno-300elj-v2'),source_policy='environmental-surface-v1',
                   geometry_hash=identity['environment']['geometry_hash'])
-    result=canonical_input(file,expected,cfg['primaries'],geometry,step_size,cfg['output_mode'],1,reference_sink)
+    result=canonical_input(file,expected,cfg['primaries'],geometry,step_size,cfg['output_mode'],OUTPUT_SCHEMA_VERSION,reference_sink)
     values=tree(file,'SimulationMetadata',SIMULATION_SCHEMA,one=True).arrays(library='np')
     expected_sim=dict(Mode='external',Shielding=cfg['shield'],PhysicsList=PHYSICS,SourceHash=identity['environment']['source_hash'],
                       ExternalGeometryHash=identity['external_geometry_hash'],SourceRadius_mm=identity['source_radius_mm'])

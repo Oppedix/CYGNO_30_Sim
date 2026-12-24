@@ -67,19 +67,18 @@ class ReaderTests(unittest.TestCase):
 
 class ProcessingTests(unittest.TestCase):
     def test_all_chunk_boundaries(self):
-        rows = [{}, dict(VolumeNumber=1,EnergyDeposit=.002,x_hits=5), dict(VolumeNumber=0,x_hits=99),
-                dict(ParticleName='alpha'), dict(ProcessType='eIoni',ParticleName='e+'),
-                dict(ProcessType='phot'), dict(Nucleus='different'),
-                dict(EventNumber=1,ParticleName='gamma'),dict(EventNumber=1,ProcessType='eIoni'),
-                dict(EventNumber=1,ProcessType='eIoni',ParticleName='e+'),
-                dict(EventNumber=1,ProcessType='eIoni',Nucleus='different'),
-                dict(EventNumber=1,ProcessType='eIoni')]
+        def row(track, parent, **kw): return dict(ParticleID=track, ParentID=parent, **kw)
+        rows = [row(1,0), row(1,0,VolumeNumber=1,EnergyDeposit=.002,x_hits=5), row(1,0,x_hits=99),
+                row(2,0,ParticleName='alpha'), row(5,4,ProcessType='phot',x_hits=30),
+                row(3,1,ProcessType='eIoni',ParticleName='e+'), row(6,0,Nucleus='different',x_hits=1),
+                row(1,0,EventNumber=1,ParticleName='gamma'), row(2,1,EventNumber=1,ProcessType='eIoni'),
+                row(3,1,EventNumber=1,ProcessType='eIoni',ParticleName='e+'),
+                row(4,3,EventNumber=1,ProcessType='eIoni',Nucleus='different')]
         expected = list(groups([chunk(rows)]))
-        self.assertEqual(len(expected), 4)
-        self.assertEqual(expected[0].particle, 'alpha')  # inherited label, despite following e+
+        self.assertEqual([(g.event,g.particle,g.track_count) for g in expected],
+                         [(0,'e-',2),(0,'alpha',1),(0,'e-',1),(0,'e-',1),(1,'e-',3)])
         self.assertEqual(list(expected[0].volumes), [0,1])
         self.assertEqual(expected[0].volumes[0].x, 0)  # first position retained
-        self.assertEqual(expected[-1].particle, 'e+')
         for split in range(len(rows)+1):
             self.assertEqual(list(groups([chunk(rows[:split]),chunk(rows[split:])])), expected)
         self.assertEqual(list(groups([chunk([r]) for r in rows])), expected)

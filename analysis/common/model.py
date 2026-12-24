@@ -18,26 +18,15 @@ class Group:
     group_index: int = 0
     volumes: dict[int, GroupVolume] = field(default_factory=dict)
     step_count: int = 0
-    track_ids: set[int] = field(default_factory=set)
-    # Internal raw state, deliberately absent from storage/semantic equality.
-    ionization_seen: bool = field(default=False, compare=False, repr=False)
+    track_count: int = 0
+    tracks: set[int] = field(default_factory=set, compare=False, repr=False)  # only while grouping raw steps
 
     def add(self, volume, energy, x, y, z, time=None, track=None):
         self.step_count += 1
         if track is not None:
-            self.track_ids.add(track)
+            self.tracks.add(track)
+            self.track_count = len(self.tracks)
         if volume in self.volumes:
             self.volumes[volume].energy += energy
         else:
             self.volumes[volume] = GroupVolume(energy, x, y, z, time)
-
-@dataclass
-class TrackRecord:
-    event: int
-    particle_id: int
-    particle_tag: int
-    parent_id: int
-    particle: str
-    nucleus: str
-    process: str
-    group_indices: list[int] = field(default_factory=list)

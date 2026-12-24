@@ -55,7 +55,7 @@ second checkout) or start a new campaign. The commit is in `campaign.json`.
 ## Trees
 
 All energies are in MeV, positions in mm (detector coordinates) and times in ns. To match rows of two
-trees, use `EventNumber` together with `GroupIndex` or `ParticleID`.
+trees, use `EventNumber` together with `GroupIndex`.
 
 **In all modes**, one row each:
 
@@ -63,7 +63,7 @@ trees, use `EventNumber` together with `GroupIndex` or `ParticleID`.
 |---|---|
 | `RunMetadata` | `Layout`, `DetectorModel`, `GeometryHash`, `SourcePolicy` (`uniform-volume-v1` internal, `environmental-surface-v1` external) |
 | `RunAccounting` | `RunID`, `RequestedEvents`, `GeneratedPrimaries`, `ProcessedEvents`, `AbortedEvents`. Normalize with `GeneratedPrimaries` |
-| `OutputMetadata` | `OutputFormat`, `OutputSchemaVersion` (1), `TimingDefinition`, `CompactProcessingVersion` |
+| `OutputMetadata` | `OutputFormat`, `OutputSchemaVersion` (2), `TimingDefinition`, `CompactProcessingVersion` (`one-group-per-electron-v3`) |
 | `SimulationMetadata` | external only: `Mode`, `Shielding`, `PhysicsList`, `SourceHash`, `ExternalGeometryHash`, `SourceRadius_mm` |
 
 `GeometryHash` is the same for every shield: compare `Shielding` and `SourceRadius_mm` too.
@@ -81,22 +81,21 @@ trees, use `EventNumber` together with `GroupIndex` or `ParticleID`.
 | `ProcessType` | the process that **created** the track, not that of the step |
 | `Nucleus` | the last nucleus that Geant4 followed; not always the parent. Empty in external runs |
 
-**`compact`**: four trees.
+**`compact`**: two trees.
 
 | Tree | One row per | Columns |
 |---|---|---|
 | `Groups` | group | `EventNumber`, `GroupIndex`, `ParticleName`, `Nucleus`, `ProcessType`, `StepCount`, `TrackCount`, `VolumeCount` |
 | `GroupVolumes` | drift volume of a group | `EventNumber`, `GroupIndex`, `VolumeOrder`, `VolumeNumber`, `EnergyDeposit`, `x_first`, `y_first`, `z_first`, `FirstHitTime_ns` |
-| `Tracks` | track that entered the gas | `EventNumber`, `ParticleID`, `ParticleTag`, `ParentID`, `ParticleName`, `Nucleus`, `ProcessType`, `GroupIndex` |
-| `TrackGroups` | track in a group | `EventNumber`, `ParticleID`, `GroupIndex` |
 
-- `GroupIndex` starts from 0 in every event. In `Tracks` it is −1 for a track in no group and −2 for a
-  track in several groups; `TrackGroups` then lists them all.
+- `GroupIndex` starts from 0 in every event. `TrackCount` is the number of particle tracks in the group.
 - `x_first`, `y_first`, `z_first` and `FirstHitTime_ns` belong to the first step of the group in that volume, even if
   it left no energy. They are not averages.
-- A parent may be missing from `Tracks`, if it never entered the gas.
 - Times are counted from the start of the event. Different events have no time relation. After a very long decay they are
   [not precise](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
+
+Files with `OutputSchemaVersion` 1, made until 24 December 2026, have the [grouping of the thesis](ANALYSIS.md#difference-from-the-thesis) and
+two more trees, `Tracks` and `TrackGroups`. For single tracks, make a small run with `raw`.
 
 For example, all compact files of a run by hand:
 

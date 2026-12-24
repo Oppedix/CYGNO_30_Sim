@@ -37,26 +37,29 @@ class CompactTests(unittest.TestCase):
     def read(self):
         with uproot.open(self.path) as f:
             _,trees=compact_header(f,EXPECTED,4)
-            tracks=[]
-            result=list(compact_groups(trees,4,EXPECTED['layout'],1,tracks.append))
-            return result,tracks
+            return list(compact_groups(trees,4,EXPECTED['layout'],1))
 
-    def test_reconstruction_timing_boundaries_and_tracks(self):
-        canonical,tracks,_=fixture(self.path,EXPECTED)
-        self.assertEqual(self.read(),(canonical,tracks))
-        self.assertEqual(len(canonical),5)
-        self.assertEqual(canonical[0].volumes[0].x,40)
+    def test_one_group_per_electron_and_timing(self):
+        canonical,_=fixture(self.path,EXPECTED)
+        self.assertEqual(self.read(),canonical)
+        got=[(g.event,g.group_index,g.particle,g.process,g.step_count,g.track_count,
+              {v:(round(x.energy*1000,9),x.x) for v,x in g.volumes.items()}) for g in canonical]
+        self.assertEqual(got,[
+            (0,0,'alpha','RadioactiveDecay',3,2,{0:(1,40),1:(1,0)}),
+            (0,1,'e-','RadioactiveDecay',4,3,{0:(3,0),1:(1,0)}),  # not split by the photon in between
+            (0,2,'e-','phot',3,3,{0:(3,50)}),
+            (0,3,'e-','compt',1,1,{0:(1,10)}),(0,4,'e-','compt',1,1,{0:(1,20)}),
+            (1,0,'e-','eIoni',2,2,{0:(2,0)}),(1,1,'e-','eIoni',1,1,{0:(1,0)}),
+            (1,2,'e+','conv',2,2,{0:(2,5)}),(1,3,'alpha','conv',1,1,{0:(1,5)}),
+            (3,0,'alpha','RadioactiveDecay',1,1,{0:(1,0)})])
         self.assertEqual(canonical[0].volumes[0].first_hit_time_ns,17)
-        self.assertEqual(list(canonical[0].volumes),[0,1])
-        self.assertEqual(canonical[3].particle,'e+')
-        self.assertEqual(next(t for t in tracks if t.event==0 and t.particle_id==4).group_indices,[0,1])
         records=difficult_rows()
         for split in range(len(records)+1):
             self.assertEqual(list(raw_groups([timed_chunk(records[:split]),timed_chunk(records[split:])])),canonical)
         with uproot.open(self.path) as f:
             self.assertEqual(validate(f,EXPECTED,4,GEOMETRY,1)['status'],'passed')
         # Time comes from first encounter, not minimum time or first positive deposit.
-        records[2]['GlobalTime_ns']=99.;records[4]['GlobalTime_ns']=1.
+        records[2]['GlobalTime_ns']=99.;records[5]['GlobalTime_ns']=1.
         g=list(raw_groups([timed_chunk(records)]))[0]
         self.assertEqual(g.volumes[0].first_hit_time_ns,99.)
         self.assertEqual(g.volumes[0].x,40.)
@@ -97,12 +100,12 @@ class CompactTests(unittest.TestCase):
                     with self.assertRaises(ValueError): list(compact_groups(trees,4,layout,1))
 
     def test_malformed_relationships(self):
-        _,_,original=fixture(self.path,EXPECTED)
+        _,original=fixture(self.path,EXPECTED)
         mutations=[
             lambda d:d['Groups'].append(d['Groups'][-1].copy()),
             lambda d:d['Groups'][0].update(GroupIndex=1),
             lambda d:d['Groups'][0].update(StepCount=0),
-            lambda d:d['Groups'][0].update(TrackCount=99),
+            lambda d:d['Groups'][0].update(TrackCount=99),  # more tracks than steps
             lambda d:d['Groups'][0].update(VolumeCount=99),
             lambda d:d['Groups'][0].update(ParticleName='gamma'),
             lambda d:d['GroupVolumes'][0].update(VolumeOrder=1),
@@ -110,28 +113,19 @@ class CompactTests(unittest.TestCase):
             lambda d:d['GroupVolumes'][0].update(GroupIndex=99),
             lambda d:d['GroupVolumes'][0].update(FirstHitTime_ns=float('nan')),
             lambda d:d['GroupVolumes'][0].update(VolumeNumber=150),
-            lambda d:d['Tracks'][0].update(ParticleID=0),
-            lambda d:d['Tracks'][1].update(ParticleID=1),
-            lambda d:d['Tracks'][0].update(ParentID=1),
-            lambda d:d['Tracks'][0].update(ParticleTag=9),
-            lambda d:d['Tracks'][0].update(GroupIndex=0),
-            lambda d:d['TrackGroups'][0].update(ParticleID=99),
-            lambda d:d['TrackGroups'][0].update(GroupIndex=99),
-            lambda d:d['TrackGroups'].insert(1,d['TrackGroups'][0].copy()),
-            lambda d:d['TrackGroups'].pop(),
-            lambda d:d['Tracks'][0].update(EventNumber=-1),
+            lambda d:d['Groups'][0].update(EventNumber=-1),
         ]
         for mutate in mutations:
             with self.subTest(mutation=mutations.index(mutate)):
                 data=copy.deepcopy(original);mutate(data);fixture(self.path,EXPECTED,data=data)
                 with self.assertRaises(ValueError): self.read()
         fixture(self.path,EXPECTED)
-        with uproot.update(self.path) as f: del f['Tracks']
+        with uproot.update(self.path) as f: del f['GroupVolumes']
         with self.assertRaises(ValueError): self.read()
 
     def test_timing_inactive_all_rates_categories_tables(self):
-        canonical,_,_=fixture(self.path,EXPECTED)
-        compact,_=self.read()
+        canonical,_=fixture(self.path,EXPECTED)
+        compact=self.read()
         altered=copy.deepcopy(canonical)
         for group in altered:
             for volume in group.volumes.values(): volume.first_hit_time_ns=1e100
@@ -150,43 +144,42 @@ class CompactTests(unittest.TestCase):
         for name in ('tables.json','table7.2.csv','table7.3.csv'):
             self.assertEqual((Path(self.tmp.name)/'0'/name).read_bytes(),(Path(self.tmp.name)/'1'/name).read_bytes())
         # Parity rejects a timing change even though the scientific spectrum is identical.
-        _,_,data=fixture(self.path,EXPECTED)
+        _,data=fixture(self.path,EXPECTED)
         data['GroupVolumes'][0]['FirstHitTime_ns']+=1
         fixture(self.path,EXPECTED,data=data)
         with uproot.open(self.path) as f, self.assertRaises(ValueError): validate(f,EXPECTED,4,GEOMETRY)
 
     def test_compact_types_and_metadata(self):
-        from analysis.common.io import FORMAT_SCHEMA, TIMING_DEFINITION, PROCESSING_VERSION
-        for name,field in [('Groups','StepCount'),('GroupVolumes','FirstHitTime_ns'),('Tracks','ParticleID')]:
+        from analysis.common.io import FORMAT_SCHEMA, TIMING_DEFINITION, PROCESSING_VERSION, OUTPUT_SCHEMA_VERSION
+        for name,field in [('Groups','StepCount'),('GroupVolumes','FirstHitTime_ns')]:
             fixture(self.path,EXPECTED)
             with uproot.update(self.path) as f:
                 del f[name]
                 schema=SCHEMAS[name] | {field:'float32'}
                 f.mktree(name,schema)
             with self.assertRaises(ValueError): self.read()
-        for change in [dict(OutputSchemaVersion=2),dict(OutputFormat='unknown'),
+        for change in [dict(OutputSchemaVersion=1),dict(OutputSchemaVersion=3),dict(OutputFormat='unknown'),
                        dict(TimingDefinition='absolute'),dict(CompactProcessingVersion='new')]:
             fixture(self.path,EXPECTED)
             with uproot.update(self.path) as f:
                 del f['OutputMetadata']
                 f.mktree('OutputMetadata',FORMAT_SCHEMA)
-                values=dict(OutputFormat='both',OutputSchemaVersion=1,TimingDefinition=TIMING_DEFINITION,
+                values=dict(OutputFormat='both',OutputSchemaVersion=OUTPUT_SCHEMA_VERSION,TimingDefinition=TIMING_DEFINITION,
                             CompactProcessingVersion=PROCESSING_VERSION) | change
                 f['OutputMetadata'].extend({k:np.array([v],dtype='int32') if k=='OutputSchemaVersion' else [v]
                                             for k,v in values.items()})
-            with self.assertRaises(ValueError): self.read()
+            with self.assertRaisesRegex(ValueError,'old grouping' if change.get('OutputSchemaVersion')==1 else ''): self.read()
 
     def test_empty_and_ignored_only_events(self):
         for records in ([],[dict(EventNumber=0,ParticleName='gamma',ParticleTag=2)]):
-            canonical,tracks,_=fixture(self.path,EXPECTED,records=records)
-            self.assertEqual(self.read(),(canonical,tracks))
+            canonical,_=fixture(self.path,EXPECTED,records=records)
+            self.assertEqual(self.read(),canonical)
             with uproot.open(self.path) as f: self.assertEqual(validate(f,EXPECTED,4,GEOMETRY)['groups'],0)
 
     @unittest.skipUnless(shutil.which('c++'),'C++17 compiler required for accumulator replay')
-    def test_cpp_state_machine_event_end_and_inferred_boundary(self):
+    def test_cpp_grouping_event_end_and_inferred_boundary(self):
         binary=Path(self.tmp.name)/'replay'
         subprocess.run(['c++','-std=c++17','-I'+str(rt.REPO/'include'),str(rt.REPO/'validation/compact_accumulator.cc'),'-o',str(binary)],check=True)
-        # Includes resumed track, nonzero time, zero steps, ignored rows, merged tracks and EOF.
         records=difficult_rows();chunk=timed_chunk(records)
         order=('EventNumber','ParticleID','ParticleTag','ParentID','VolumeNumber','ParticleName','Nucleus','ProcessType',
                'x_hits','y_hits','z_hits','EnergyDeposit','GlobalTime_ns')
@@ -198,11 +191,11 @@ class CompactTests(unittest.TestCase):
         self.assertEqual(*outputs)
         data={name:[] for name in SCHEMAS}
         for line in outputs[0].splitlines():
-            kind,*values=shlex.split(line);name=dict(G='Groups',V='GroupVolumes',T='Tracks',L='TrackGroups')[kind]
+            kind,*values=shlex.split(line);name=dict(G='Groups',V='GroupVolumes')[kind]
             data[name].append({k: str(v) if t=='string' else int(v) if t=='int32' else float(v)
                               for (k,t),v in zip(SCHEMAS[name].items(),values)})
-        canonical,tracks,_=fixture(self.path,EXPECTED,data=data)
-        self.assertEqual(self.read(),(canonical,tracks))
+        canonical,_=fixture(self.path,EXPECTED,data=data)
+        self.assertEqual(self.read(),canonical)
         with uproot.open(self.path) as f: validate(f,EXPECTED,4,GEOMETRY,1)
 
 class NewCampaignTests(unittest.TestCase):
@@ -212,7 +205,7 @@ class NewCampaignTests(unittest.TestCase):
             for mode in ('raw','compact','both'):
                 root=Path(directory)/mode
                 config,matrix,campaign=campaign_fixture(root)
-                config.update(output_mode=mode,output_schema_version=1)
+                config.update(output_mode=mode,output_schema_version=2)
                 rt.save(root/'config.json',config)
                 campaign.update(schema_version=3,fingerprint=rt.object_digest(campaign['identity']))
                 campaign['snapshots']['config.json']=rt.digest(root/'config.json')

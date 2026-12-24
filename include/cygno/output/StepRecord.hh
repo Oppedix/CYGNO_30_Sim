@@ -12,7 +12,7 @@ void SetMode(const std::string& mode);
 const std::string& Mode();
 bool RawEnabled();
 bool CompactEnabled();
-constexpr int schemaVersion = 1;
-constexpr const char* processingVersion = "event-boundaries-and-eof-v2";
+constexpr int schemaVersion = 2;
+constexpr const char* processingVersion = "one-group-per-electron-v3";
 constexpr const char* timingDefinition = "pre-step global time / ns; Geant4 event-relative, not inter-event time";
 }

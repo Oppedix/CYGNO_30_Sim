@@ -31,7 +31,7 @@ class ReferenceParity(unittest.TestCase):
                 def row(**kw):
                     return dict(x_hits=center[0],y_hits=center[1],z_hits=center[2]) | kw
                 rows=[row(),row(VolumeNumber=1,EnergyDeposit=.002),row(ParticleName='alpha'),
-                      row(ProcessType='eIoni',ParticleName='e+'),row(ProcessType='phot'),
+                      row(ProcessType='phot'),row(ProcessType='eIoni',ParticleName='e+',ParentID=1),
                       row(EventNumber=1,ParticleName='gamma'),row(EventNumber=1,ProcessType='ionIoni'),
                       row(EventNumber=1,ProcessType='ionIoni',ParticleName='e+'),
                       row(EventNumber=1,Nucleus='different',ProcessType='ionIoni'),row(EventNumber=1)]
@@ -45,7 +45,7 @@ class ReferenceParity(unittest.TestCase):
                     x_hits=center[0]+geometry['gas_size_mm'][0]/2-20))
                 rows.append(row(EventNumber=len(energies)+3,EnergyDeposit=.02,
                     x_hits=center[0]+geometry['gas_size_mm'][0]/2-20+.01))
-                # Unique diagnostic identities for synthetic tracks; grouping never uses IDs.
+                # Every row is its own track; only the e+ above has a parent in the gas.
                 for track_id, record in enumerate(rows, 1):
                     record['ParticleID'] = track_id
                     record['ParticleTag'] = {'e-':0,'e+':1,'gamma':2,'alpha':3}.get(record.get('ParticleName','e-'),-1)

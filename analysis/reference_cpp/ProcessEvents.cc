@@ -1,38 +1,20 @@
-// Post-process step rows without changing the simulation. The inherited charged-
-// particle/process grouping is retained WITHIN an event; groups cannot cross an
-// event boundary and every nonempty final group is written at EOF.
+// Post-process step rows without changing the simulation. The grouping is the one
+// of the simulation, not the original one of the thesis (docs/ANALYSIS.md).
 #include "Analysis.hh"
 #include "BuildInfo.hh"
+#include "cygno/output/CompactAccumulator.hh"
 #include "TFile.h"
 #include "TTree.h"
 #include "TLeaf.h"
 #include "TLeafC.h"
 #include "TNamed.h"
 #include <array>
-#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace cygno::analysis {
-namespace {
-struct Group {
-  int event = -1;
-  std::string particle, nucleus, process;
-  bool ionizationSeen = false;
-  std::map<int, std::size_t> index;
-  std::vector<double> energies, volumes, x, y, z;
-  bool Empty() const { return volumes.empty(); }
-  void Add(int volume, double energy, double px, double py, double pz) {
-    const auto inserted = index.emplace(volume, volumes.size());
-    if (inserted.second) {
-      volumes.push_back(volume); energies.push_back(energy);
-      x.push_back(px); y.push_back(py); z.push_back(pz);
-    } else energies[inserted.first->second] += energy;
-  }
-};
-}
 void ProcessEvents(const std::string& input, const std::string& output,
                    const std::string& assumedLayout, const std::string& assumedModel) {
   std::unique_ptr<TFile> source(TFile::Open(input.c_str()));
@@ -57,41 +39,39 @@ void ProcessEvents(const std::string& input, const std::string& output,
   TFile destination(output.c_str(),"RECREATE");
   if(destination.IsZombie()) throw std::runtime_error("Cannot create " + output);
   const auto gasCount = 2*geometry::BuildModuleLayout(geometry::ParseLayoutId(identity.layout)).size();
-  Group group;
+  int event=-1;
+  std::string particle, nucleus;
+  std::vector<double> energies, volumes, x, y, z;
   TTree result("elabHits","elabHits");
-  result.Branch("evNumber",&group.event);
-  result.Branch("PartName",&group.particle);
-  result.Branch("EDep_Out",&group.energies);
-  result.Branch("VolNnum_Out",&group.volumes);
-  result.Branch("Nucleus",&group.nucleus);
-  result.Branch("X_Vertex",&group.x);
-  result.Branch("Y_Vertex",&group.y);
-  result.Branch("Z_Vertex",&group.z);
-  const auto flush=[&](){if(!group.Empty()) result.Fill(); group=Group{};};
+  result.Branch("evNumber",&event);
+  result.Branch("PartName",&particle);
+  result.Branch("EDep_Out",&energies);
+  result.Branch("VolNnum_Out",&volumes);
+  result.Branch("Nucleus",&nucleus);
+  result.Branch("X_Vertex",&x);
+  result.Branch("Y_Vertex",&y);
+  result.Branch("Z_Vertex",&z);
+  output::CompactAccumulator groups([&](const output::GroupRecord& group) {
+    event=group.eventNumber; particle=group.particleName; nucleus=group.nucleus;
+    for (auto* values : {&energies,&volumes,&x,&y,&z}) values->clear();
+    for (const auto& v : group.volumes) {
+      energies.push_back(v.energy); volumes.push_back(v.volumeNumber);
+      x.push_back(v.x); y.push_back(v.y); z.push_back(v.z);
+    }
+    result.Fill();
+  });
   for(Long64_t entry=0;entry<tree->GetEntries();++entry) {
     tree->GetEntry(entry);
-    const int event=static_cast<int>(number("EventNumber"));
-    if(!group.Empty() && event!=group.event) flush();
-    const auto particle=text("ParticleName");
-    if(particle!="e-" && particle!="e+" && particle!="alpha") continue;
-    const auto process=text("ProcessType"), nucleus=text("Nucleus");
-    const bool ionization=process=="ionIoni" || process=="eIoni";
-    if(!group.Empty()) {
-      if(process==group.process && nucleus==group.nucleus && !group.ionizationSeen)
-        group.particle=particle; // preserve the inherited group's label convention
-      else if(ionization) group.ionizationSeen=true;
-      else flush();
-    }
-    if(group.Empty()) {
-      group.event=event; group.particle=particle; group.nucleus=nucleus; group.process=process;
-    }
-    const int volume=static_cast<int>(number("VolumeNumber"));
+    const auto integer=[&](const char* name){return static_cast<int>(number(name));};
+    const int volume=integer("VolumeNumber");
     if(volume<0 || static_cast<std::size_t>(volume)>=gasCount) throw std::runtime_error("Invalid gas copy number");
-    group.Add(volume,number("EnergyDeposit"),number("x_hits"),number("y_hits"),number("z_hits"));
+    groups.Add({integer("EventNumber"),integer("ParticleID"),integer("ParticleTag"),integer("ParentID"),volume,
+                text("ParticleName"),text("Nucleus"),text("ProcessType"),
+                number("x_hits"),number("y_hits"),number("z_hits"),number("EnergyDeposit"),0.});
   }
-  flush();
+  groups.EndEvent();
   destination.cd(); result.Write(); CopyMetadata(*source,destination,identity);
-  TNamed("ProcessingVersion","event-boundaries-and-eof-v2").Write();
+  TNamed("ProcessingVersion",output::processingVersion).Write();
   // The stack-allocated tree is destroyed before the file; do not close early.
 }
 }

@@ -18,7 +18,7 @@ def validate_snapshots(output, campaign):
     identity = campaign['identity']
     if campaign['schema_version']==3:
         require(identity['config'].get('output_mode') in ('raw','compact','both') and
-                identity['config'].get('output_schema_version')==1, 'Invalid output contract')
+                identity['config'].get('output_schema_version') in (1,2), 'Invalid output contract')
     require(campaign['fingerprint'] == rt.object_digest(identity), 'Campaign fingerprint mismatch')
     require(set(campaign['snapshots']) == {'config.json', 'matrix.json', 'geometry.json', 'quantities.tsv'},
             'Missing campaign snapshots')
@@ -94,9 +94,9 @@ def validate_job(output, row, campaign):
             'Manifest/log accounting mismatch')
     if campaign['schema_version']==3:
         mode=config['output_mode']
-        require(mode in ('raw','compact','both') and config['output_schema_version']==1,
+        require(mode in ('raw','compact','both') and config['output_schema_version'] in (1,2),  # 1: grouping of the thesis
                 'Invalid campaign output contract')
-        require(job['schema_version']==3 and job['output_mode']==mode and job['output_schema_version']==1,
+        require(job['schema_version']==3 and job['output_mode']==mode and job['output_schema_version']==config['output_schema_version'],
                 'Job output contract mismatch')
         command=receipt['command']
         require(command.count('--output-mode')==1 and command.index('--output-mode')+1<len(command) and

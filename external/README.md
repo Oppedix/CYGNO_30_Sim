@@ -119,5 +119,5 @@ not enter. Raw-only campaigns are not accepted.
 Remember two limits: results are **groups per year, not gammas per year**, and
 nuclear recoils made by neutrons are not counted.
 
-External campaigns made before 6 December 2026 stored one group per track. The analyzer
-refuses them; simulate them again.
+The analyzer refuses campaigns made until 24 December 2026, because their
+[grouping](../docs/ANALYSIS.md#difference-from-the-thesis) was different.

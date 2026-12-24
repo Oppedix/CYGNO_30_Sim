@@ -63,7 +63,7 @@ def fixture(folder,mode='both',layout='cygno-11x7-v1',model='cygno-acrylic-v3',p
            accounting=dict(RunID=0,RequestedEvents=PRIMARIES,GeneratedPrimaries=PRIMARIES,ProcessedEvents=PRIMARIES,AbortedEvents=0))
     expected=dict(geometry_hash=env['geometry_hash'],layout=cfg['layout'],model=actual_model,source_policy='environmental-surface-v1')
     data=attempt/c['data_path']
-    canonical_groups,tracks,tables=compact_fixture(data,expected,records() if rows is None else rows,mode,PRIMARIES)
+    canonical_groups,tables=compact_fixture(data,expected,records() if rows is None else rows,mode,PRIMARIES)
     with uproot.update(data) as f:
         f.mktree('SimulationMetadata',SIMULATION_SCHEMA)
         f['SimulationMetadata'].extend({k:np.array([v],dtype='float64') if k=='SourceRadius_mm' else [v] for k,v in dict(Mode='external',Shielding=cfg['shield'],PhysicsList=PHYSICS,SourceHash=env['source_hash'],ExternalGeometryHash=identity['external_geometry_hash'],SourceRadius_mm=1000.).items()})
@@ -79,13 +79,13 @@ def fixture(folder,mode='both',layout='cygno-11x7-v1',model='cygno-acrylic-v3',p
     return c,data,canonical_groups,tables
 
 
-def retire(folder,c,data):
-    """Rewrite a fixture as if made by the retired per-track external transport."""
+def retire(folder,c,data,processing=RETIRED_PROCESSING):
+    """Rewrite a fixture as if made with an older grouping."""
     with uproot.update(data) as f:
         del f['OutputMetadata']
         f.mktree('OutputMetadata',FORMAT_SCHEMA)
         f['OutputMetadata'].extend(dict(OutputFormat=[c['identity']['config']['output_mode']],OutputSchemaVersion=np.array([1],dtype='int32'),
-                                        TimingDefinition=[TIMING_DEFINITION],CompactProcessingVersion=[RETIRED_PROCESSING]))
+                                        TimingDefinition=[TIMING_DEFINITION],CompactProcessingVersion=[processing]))
     c['artifacts']=rt.artifacts(folder/c['attempt'])
     rt.save(folder/c['attempt']/'manifest.json',c);rt.save(folder/'campaign.json',c)
 
@@ -183,6 +183,8 @@ class ExternalTests(unittest.TestCase):
                 root=Path(tmp)/mode;c,data,_,_=fixture(root,mode);retire(root,c,data)
                 with self.assertRaisesRegex(ValueError,'fresh external campaign'):analyze(root,Path(tmp)/('out-'+mode))
                 self.assertFalse((Path(tmp)/('out-'+mode)).exists())
+                root=Path(tmp)/(mode+'-thesis');c,data,_,_=fixture(root,mode);retire(root,c,data,'event-boundaries-and-eof-v2')
+                with self.assertRaisesRegex(ValueError,'old grouping'):analyze(root,Path(tmp)/('out-'+mode))
 
     def test_runner_failure_retry_and_reuse_without_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -342,3 +344,7 @@ class ExternalRootTests(unittest.TestCase):
             self.assertNotEqual(result.returncode,0)
             self.assertIn('fresh external campaign',result.stderr)
             self.assertFalse((root/'retired-out').exists())
+            c,data,_,_=fixture(root/'thesis','compact');retire(root/'thesis',c,data,'event-boundaries-and-eof-v2')
+            result=self.native(root/'thesis',root/'thesis-out')
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('old grouping of the thesis',result.stderr)

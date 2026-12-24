@@ -77,7 +77,7 @@ use the ROOT file of a failed job.
 ## What has been tested
 
 - **v5, 24 December 2026**, Mac, Geant4 11.4.2, ROOT 6.40.04: K40 decays in place of every isotope in
-  all 33 contributions, analysed with both scenarios, as a software test. External: 2 million gammas with the water tank (no hits) and 100,000 without shield (471 groups).
+  all 33 contributions, analysed with both scenarios, as a software test. External: 2 million gammas with the water tank (no hits) and 100,000 without shield (472 groups).
 - **v4 at CNAF, December 2026** (Ubuntu 22.04, serial Geant4 11.3.1, ROOT 6.30.02): two complete campaigns, analysed with a
   10,000 ns window. They also passed the preflight, the queue, the join and the analysis on Linux.
 
@@ -86,7 +86,8 @@ use the ROOT file of a failed job.
   | Internal, without gas, 3 million decays per contribution | 91,300 | 7,240 | 3,140 |
   | External gammas behind the water tank, 10¹¹ gammas (1839 groups) | 1,690,000 | 790,000 | 585,000 |
 
-  The old final cut also required a [single gas volume](ANALYSIS.md#cuts); the present one gives higher rates.
+  These use the [grouping of the thesis](ANALYSIS.md#difference-from-the-thesis), so the fiducial rate of the internal
+  campaign is too high. The old final cut also required a [single gas volume](ANALYSIS.md#cuts).
 
 - The preflight fails on the Macs.
 

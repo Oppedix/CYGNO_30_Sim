@@ -7,3 +7,4 @@ foreach(program SimpleProcessEvents PlotNormalizedSpectra PlotNormalizedSpectra_
 endforeach()
 
 target_sources(SimpleProcessEvents PRIVATE reference_cpp/ProcessEvents.cc)
+target_include_directories(SimpleProcessEvents PRIVATE "${PROJECT_SOURCE_DIR}/include")

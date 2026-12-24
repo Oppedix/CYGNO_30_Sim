@@ -37,7 +37,7 @@ def check(placements, events, paths):
         if metadata:
             assert metadata.GetEntries() == 1
             metadata.GetEntry(0)
-            assert metadata.GetLeaf('OutputSchemaVersion').GetValue() == 1
+            assert metadata.GetLeaf('OutputSchemaVersion').GetValue() == 2
             assert metadata.GetLeaf('OutputFormat').GetValueString() in ('raw','both')
             schema += [('GlobalTime_ns','Double_t')]
         leaves = list(tree.GetListOfLeaves())

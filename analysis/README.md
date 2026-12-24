@@ -9,7 +9,7 @@ Where each part of the analysis code is. For the default model you only need the
 | `common/` | Python: groups, cuts, normalization, tables and figures |
 | `compact/` | Python: reads compact output; compares it with raw output |
 | `raw/` | Python: reads raw output and makes the groups |
-| `reference_cpp/` | the older ROOT programs from the thesis, kept as a reference in the tests |
+| `reference_cpp/` | the older ROOT programs from the thesis, with the present grouping; kept as a reference in the tests |
 
 The Python code refuses v5. It is used to analyse [v4 campaigns](../docs/V4.md#python-analysis), and
 in the tests as an independent check of the ROOT analyzer. The programs you start are
@@ -22,7 +22,7 @@ in the tests as an independent check of the ROOT analyzer. The programs you star
 | Python file | Content |
 |---|---|
 | `common/model.py` | the group object that all readers give |
-| `raw/preprocess.py` | the only Python version of the grouping rules |
+| `raw/preprocess.py` | the [grouping](../docs/ANALYSIS.md#groups), written independently of the simulation |
 | `common/spectra.py` | energy, fiducial cut, windows, bins |
 | `common/topology.py` | cut 3; used only by tests |
 | `common/normalization.py` | scale of each contribution |

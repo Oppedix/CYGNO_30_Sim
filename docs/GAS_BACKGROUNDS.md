@@ -89,6 +89,6 @@ One complete campaign has been run, at CNAF with v4 and 1 million decays per con
 | C14 | 71,400 | 57,500 | 55,600 |
 | Rn222 | 4,600 | 3,690 | 2,270 |
 
-The old final cut also required a [single gas volume](ANALYSIS.md#cuts).
+These use the [grouping of the thesis](ANALYSIS.md#difference-from-the-thesis). The old final cut also required a [single gas volume](ANALYSIS.md#cuts).
 
 None has been run with v5. On a Mac, Rn222 stops with [PART122](KNOWN_ISSUES.md#radioactive-decay-stops-on-macos-part122).

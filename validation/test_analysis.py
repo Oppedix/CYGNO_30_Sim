@@ -45,7 +45,7 @@ process('ignored',[dict(ParticleName='gamma')],[])
 process('volume_order',[dict(VolumeNumber=38),{},dict(VolumeNumber=38)],[(0,[38.,37.],[.002,.001])])
 process('event_boundary',[{},dict(EventNumber=1,ProcessType='eIoni',EnergyDeposit=.002)],[(0,[37.],[.001]),(1,[37.],[.002])])
 process('ignored_boundary',[{},dict(EventNumber=1,ParticleName='gamma'),dict(EventNumber=1,ProcessType='ionIoni')],[(0,[37.],[.001]),(1,[37.],[.001])])
-process('process_boundary',[{},dict(ProcessType='eIoni'),dict(ProcessType='phot')],[(0,[37.],[.002]),(0,[37.],[.001])])
+process('split_by_photon',[{},dict(ParticleID=3,ParentID=2,ProcessType='phot',EnergyDeposit=.004),dict(ParticleID=4,ParentID=1,ProcessType='eIoni')],[(0,[37.],[.002]),(0,[37.],[.004])])
 process('long_label',[dict(Nucleus='Pb208[2614.522000000000000000000]')],[(0,[37.],[.001])])
 # Two equal nonzero spectra and two equal empty spectra must all survive sorting,
 # including their individual keys and cut stack entries. Keep original bins/cuts.
@@ -68,7 +68,7 @@ for name,bins in [('PlotNormalizedSpectra',900),('PlotNormalizedSpectra_single',
 assert subprocess.run([str(build/'analysis/SimpleProcessEvents'),str(out/'one.root'),str(out/'rejected.root')],stderr=subprocess.DEVNULL).returncode!=0
 historical=Path(__file__).resolve().parents[1]/'config/normalization/PlotNormalizedSpectra.historical.tsv'
 assert subprocess.run([str(build/'analysis/PlotNormalizedSpectra'),str(historical)],cwd=out,stderr=subprocess.DEVNULL).returncode!=0
-print('PASS: EOF, event/process boundaries, volume order, empty trees, long labels, equal-integral stacks and normalization guard;',out)
+print('PASS: EOF, event boundaries, one group per electron, volume order, empty trees, long labels, equal-integral stacks and normalization guard;',out)
 # Audit the exported historical tables against the original compiled constants.
 # This checks transcription only, never scientific provenance.
 import csv, shlex

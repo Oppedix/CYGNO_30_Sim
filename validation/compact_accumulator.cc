@@ -13,12 +13,6 @@ int main(int argc,char** argv) {
     for (const auto& v:g.volumes) std::cout << "V " << g.eventNumber << ' ' << g.groupIndex << ' '
       << order++ << ' ' << v.volumeNumber << ' ' << v.energy << ' ' << v.x << ' ' << v.y << ' '
       << v.z << ' ' << v.firstTime << '\n';
-  },[](const TrackRecord& t) {
-    const auto& s=t.first;
-    std::cout << "T " << s.eventNumber << ' ' << s.particleID << ' ' << s.particleTag << ' ' << s.parentID
-      << ' ' << std::quoted(s.particleName) << ' ' << std::quoted(s.nucleus) << ' ' << std::quoted(s.processType)
-      << ' ' << (t.groups.empty() ? -1 : t.groups.size()==1 ? t.groups[0] : -2) << '\n';
-    for(int g:t.groups) std::cout << "L " << s.eventNumber << ' ' << s.particleID << ' ' << g << '\n';
   });
   StepRecord s; int event=-1;
   while(std::cin >> s.eventNumber >> s.particleID >> s.particleTag >> s.parentID >> s.volumeNumber
