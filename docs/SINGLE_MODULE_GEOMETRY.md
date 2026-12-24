@@ -3,9 +3,10 @@
 Pictures: [detector](../visuals/detector.md), [lens](../visuals/lens.md), [materials](../visuals/materials.md).
 
 The default detector model in both internal and external modes is
-**`cygno-optics-v5`**. It keeps the v4 module interior unchanged (cathode, GEMs,
-field cage, resistors, gas volumes and copy numbers) and replaces the cameras,
-windows and vessel; see [v5 optics](#v5-optics-windows-and-vessel).
+**`cygno-optics-v5`**. It keeps the v4 module interior (cathode, GEMs, field
+cage, resistors, gas volumes and copy numbers), centres the
+[field cage](#v5-field-cage) and replaces the cameras, windows and vessel; see
+[v5 optics](#v5-optics-windows-and-vessel).
 **`cygno-copper-cathode-v4`** stays selectable with `--model`. The sections after
 the v5 one describe v4, and everything in them about the module interior also
 holds for v5. The shared builder is
@@ -87,6 +88,14 @@ the GEM to every lens, and source sampling. To draw the lenses, keep
 `/vis/viewer/set/lineSegmentsPerCircle` at 24 or 36: Geant4 fails to draw them at
 40, 48, 60 or 72. This affects pictures only, not transport.
 
+## v5 field cage
+
+Strips and support are centred on the drift gas, so on all four sides a particle
+leaving the gas crosses 35 µm of copper (where there is a strip) and 75 µm of
+PMMA. Gas, strip, support and resistors touch and do not overlap. In v4 small
+sideways shifts made these parts overlap; shapes, masses, counts and Z positions
+are the same in both models.
+
 ## Solid copper cathode and Acrylic-core GEMs
 
 Each module has **one `Cathode`**, a solid `G4_Cu` box 500 × 800 × 0.060 mm,
@@ -138,8 +147,8 @@ selected. It remains non-sensitive. The vessel dimensions above give about
 | GEM copper skins | Same X/Y; each core centre Z ±0.0275 along Z |
 | Sensitive drift gas | X=Y=0; Z=±250.030 |
 | Transfer gaps | X=Y=0; Z=±501.090, ±503.150 |
-| RingSupports | X=−0.035, Y=−0.0175; Z=±250.030 |
-| RingStrips | X=−0.0091, Y=0; Z=±(10.030+20i), i=0…24 |
+| RingSupports | X=−0.035, Y=−0.0175 (v5: X=Y=0); Z=±250.030 |
+| RingStrips | X=−0.0091 (v5: X=0), Y=0; Z=±(10.030+20i), i=0…24 |
 | Resistors | X=0, Y=400.385; Z=±2.530, ±20.030…±480.030 (20-mm steps), ±497.530 |
 | Lens | X=0, Y=±95; Z=±1080.210 |
 | Sensors | X=0, Y=±95; Z=±1140.210 |

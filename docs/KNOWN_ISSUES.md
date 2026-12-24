@@ -25,8 +25,8 @@ external campaigns.
 - **Layouts.** Single-plane only; `cygno-5x5x3-v1` is rejected. The A/B layout
   comparison configs `smoke-A.json` and `smoke-B.json` therefore stay on v4.
 - **Python analysis** refuses v5. Use the native ROOT analyzer.
-- **Overlap checks** report no overlap in any volume added by v5. The field-cage
-  intersections listed below are inherited from v4 and unchanged.
+- **Overlap checks** find no overlap anywhere in v5. The field-cage overlaps
+  listed below exist in v4 and older models only.
 - **Drawing.** Geant4 cannot draw the lenses with 40, 48, 60 or 72 segments per
   circle; 24 (its default) and 36 work. Transport is not affected.
 
@@ -53,7 +53,7 @@ software/analysis checks from incomplete transport qualification.
 
 ## Unresolved geometry assumptions
 
-The field-cage row holds for v4 and v5; the vessel, lens and sensor rows describe v4.
+The table describes v4. In v5 the field cage is centred on the gas and nothing overlaps.
 
 | Component | Active implementation retained | Unresolved evidence |
 |---|---|---|

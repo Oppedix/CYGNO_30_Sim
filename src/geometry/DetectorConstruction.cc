@@ -317,6 +317,9 @@ void DetectorConstruction::BuildFieldCage()
   fRingSupportWidth=d.supportThickness*mm;
   fRingStripWidth=d.stripThickness*mm;
   fResistorWidth=d.resistorY*mm;
+  // v2-v4 displace strips and support by fractions of a strip thickness, so they
+  // overlap each other and the gas. v5 centres them: gas, strip and support touch.
+  const G4double shift=cygno::simulation::opticsV5 ? 0 : d.stripThickness*mm;
   auto* outerSupport = new G4Box("outerRingSupport",
       (d.gemX/2+d.supportThickness+d.stripThickness)*mm,
       (d.gemY/2+d.supportThickness+d.stripThickness)*mm, d.driftLength*mm/2);
@@ -332,7 +335,7 @@ void DetectorConstruction::BuildFieldCage()
   auto* innerStrip = new G4Box("innerRingStrip",d.gemX*mm/2,d.gemY*mm/2,
                              (d.stripLengthZ/2+d.booleanCutExtension)*mm);
   auto* stripSolid = new G4SubtractionSolid("solidRingStrip",outerStrip,innerStrip,nullptr,
-                                         G4ThreeVector(-d.stripThickness*mm/2,-d.stripThickness*mm/2,0));
+                                         G4ThreeVector(-shift/2,-shift/2,0));
   auto* stripLogical = new G4LogicalVolume(stripSolid,fMaterials.copper,"RingStrip");
   stripLogical->SetVisAttributes(SolidColour(G4Colour(0.5,0.5,0.5,0.4)));
   auto* resistorSolid = new G4Box("resistorShape",d.resistorX*mm/2,d.resistorY*mm/2,d.resistorZ*mm/2);
@@ -342,14 +345,14 @@ void DetectorConstruction::BuildFieldCage()
     for (G4int side=0; side<2; ++side) {
       const G4double sign = side == 0 ? 1 : -1;
       auto* support = PlaceInModule(module,supportLogical,
-          G4ThreeVector(-d.stripThickness*mm,-d.stripThickness*mm/2,sign*geo::GasOffsetZ()*mm),
+          G4ThreeVector(-shift,-shift/2,sign*geo::GasOffsetZ()*mm),
           "RingSupport",side,fListSupportRings);
       if (side == 0) fPhysicRingsSupportPlus=support; else fPhysicRingsSupportMinus=support;
       fMassMap["RingSupports"] += supportLogical->GetMass();
       for (G4int ring=0; ring<d.stripCount; ++ring) {
         const G4double z=geo::StripCentreZ(ring);
         auto* strip = PlaceInModule(module,stripLogical,
-            G4ThreeVector(-d.stripShiftFractionX*d.stripThickness*mm,0,sign*z*mm),
+            G4ThreeVector(-d.stripShiftFractionX*shift,0,sign*z*mm),
             "RingStrip",side*d.stripCount+ring,fListRingStrips);
         if (side == 0) fPhysicRingStripsPlus=strip; else fPhysicRingStripsMinus=strip;
         fMassMap["RingStrips"] += stripLogical->GetMass();

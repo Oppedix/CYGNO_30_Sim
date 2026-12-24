@@ -37,7 +37,7 @@ struct ModuleDimensions {
   double stripGapZ = 10 * millimetre;
   double stripEndpointGapZ = 5 * millimetre;
   int stripCount = 25;
-  double stripShiftFractionX = 0.26;
+  double stripShiftFractionX = 0.26; // v2-v4 only
   double booleanCutExtension = 0.5 * centimetre;
   double resistorX = 1.6 * millimetre;
   double resistorY = 0.55 * millimetre;
@@ -108,10 +108,12 @@ constexpr Bounds moduleEnvelope{
    module.cathodeY/2+module.supportThickness+module.stripThickness+module.resistorY,
    SensorOffsetZ()+module.sensorZ/2}
 };
-// v5 optics stay inside the X/Y module bounds above; only the sensors move outwards.
+// v5: the field cage is centred on the gas, and the sensors move outwards.
 constexpr Bounds opticsModuleEnvelope{
-  {moduleEnvelope.min.x, moduleEnvelope.min.y, -OpticsSensorZ()-module.sensorZ/2},
-  {moduleEnvelope.max.x, moduleEnvelope.max.y, OpticsSensorZ()+module.sensorZ/2}
+  {-module.gemX/2-module.stripThickness-module.supportThickness,
+   -module.gemY/2-module.stripThickness-module.supportThickness, -OpticsSensorZ()-module.sensorZ/2},
+  {module.gemX/2+module.stripThickness+module.supportThickness,
+   moduleEnvelope.max.y, OpticsSensorZ()+module.sensorZ/2}
 };
 
 // Baseline current-layout constants. All profiles use the SAME module above.

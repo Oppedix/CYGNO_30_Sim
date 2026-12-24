@@ -93,15 +93,10 @@ int main(int argc, char** argv) try {
     require(counts[name]==cameras,"Wrong number of "+name);
   std::cout << "COUNT cameras " << cameras << ", placements " << store->size() << '\n';
 
-  // The field cage is unchanged from v2-v4 and keeps its known strip/support/gas
-  // overlaps (docs/KNOWN_ISSUES.md). Everything else must be free of overlaps.
-  int overlaps=0, inherited=0;
-  for (auto* volume : *store) if (volume!=world && volume->CheckOverlaps(overlapPoints,0.,false,1)) {
-    const std::string name=volume->GetLogicalVolume()->GetName();
-    ++(name=="RingStrip" || name=="RingSupport" || name=="GasVolume" ? inherited : overlaps);
-  }
+  int overlaps=0;
+  for (auto* volume : *store) if (volume!=world && volume->CheckOverlaps(overlapPoints,0.,false,1)) ++overlaps;
   std::cout << "OVERLAPS " << overlaps << " in " << store->size()-1 << " placements, " << overlapPoints
-            << " points each; " << inherited << " inherited field-cage volumes excluded\n";
+            << " points each\n";
   require(overlaps==0,"Overlapping volumes");
 
   G4GeometryManager::GetInstance()->CloseGeometry(true);

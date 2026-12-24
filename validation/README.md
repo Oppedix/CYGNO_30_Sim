@@ -14,7 +14,7 @@ ctest --test-dir "$CYGNO_BUILD" --output-on-failure
 
 | Checks | Coverage |
 |---|---|
-| detector_v5, optics_v5*, source_and_mass_v5, external_v5_* | Default model: 33 rows and scenario files, unchanged module interior, lens/barrel/window/vessel masses and counts, overlaps, light path, uniform sampling, both shields. `optics_checks LAYOUT [none\|water-tank [POINTS]]` runs it by hand |
+| detector_v5, optics_v5*, source_and_mass_v5, external_v5_* | Default model: 33 rows and scenario files, module interior as in v4 with a centred field cage, lens/barrel/window/vessel masses and counts, overlaps, light path, uniform sampling, both shields. `optics_checks LAYOUT [none\|water-tank [POINTS]]` runs it by hand |
 | detector_v4 | Exact physical-lens conversion, 22 rows, v4 configs, old-model resume rejection before writes; all layouts' constructed masses/materials/counts and identical detector placements between modes; unchanged non-cathode geometry, including the copper vessel, against archived v3; 1 kg measured lens conversion |
 | acrylic_geometry | Historical reconstruction plus current CLI/export defaults in both modes |
 | source_and_mass, uniform_volume | Nine material families plus optional gas sampling, all material mass totals, uniform bulk sampling, containment and deterministic same-event RNG replay |

@@ -86,7 +86,7 @@ class V5SpecificationTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('CYGNO_ACRYLIC_BUILD'),'Set CYGNO_ACRYLIC_BUILD for constructed geometry')
 class V5GeometryTests(unittest.TestCase):
-    def test_interior_unchanged_and_layout_rules(self):
+    def test_interior_and_layout_rules(self):
         build=Path(os.environ['CYGNO_ACRYLIC_BUILD'])
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
@@ -106,7 +106,14 @@ class V5GeometryTests(unittest.TestCase):
                     LensSilica=32*count,LensPMMA=40*count,LensPC=24*count,LensBarrel=8*count,Windows=8*count,Gas=2*count))
                 outside=('World','Vessel','VesselGas','Port','Window','Lens','LensBarrel','Sensor',*(f'LensL{i}' for i in range(1,13)))
                 old,new=([r for r in audits[m] if r['logical'] not in outside] for m in ('cygno-copper-cathode-v4',MODEL))
-                self.assertEqual(old,new)
+                # Same interior as v4, except that the field cage is centred on the gas.
+                cage=lambda r:r['logical'] in ('RingStrip','RingSupport')
+                self.assertEqual([r for r in old if not cage(r)],[r for r in new if not cage(r)])
+                moved=('x','y','shape')
+                self.assertEqual(*([{k:v for k,v in r.items() if k not in moved} for r in rows if cage(r)] for rows in (old,new)))
+                centres={int(r['copy']):(r['x'],r['y']) for r in new if r['logical']=='Cathode'}
+                for r in new:
+                    if cage(r):self.assertEqual((r['x'],r['y']),centres[int(r['copy'])%count],r['name'])
                 self.assertEqual(geometries[MODEL]|dict(model=0),geometries['cygno-copper-cathode-v4']|dict(model=0))
             for command in (['rdecay01','--layout','cygno-5x5x3-v1'],['geometry_quantities',str(root/'x.tsv'),'cygno-5x5x3-v1']):
                 result=subprocess.run([str(build/command[0]),*command[1:]],capture_output=True,text=True)

@@ -8,7 +8,7 @@ with gas). `ctest -R v5` runs its checks:
 - `optics_v5`, `optics_v5_legacy`, `optics_v5_water`: overlaps, element masses and
   counts, clear light path from the last GEM to every lens, uniform sampling.
 - `source_and_mass_v5`, `external_v5_*`: source normalization, shields, GPS source.
-- `detector_v5`: matrix, scenario files, unchanged module interior, rejected layouts.
+- `detector_v5`: matrix, scenario files, module interior as in v4 with a centred field cage, rejected layouts.
 - `tests/test_topology.py`: both scenarios on one synthetic campaign, and refusal of
   missing, extra or fixed activities. `tests/test_external.py`: external v5.
 
