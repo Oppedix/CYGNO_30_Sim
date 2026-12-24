@@ -6,7 +6,12 @@ optionally neutrons) instead of the detector's own radioactivity. By default
 the detector stands in a **water tank** the size of the XENONnT tank; a 20 cm
 copper box and no shield remain selectable with one flag.
 
-Both modes default to **`cygno-copper-cathode-v4`**: one solid copper cathode
+Both modes default to **`cygno-optics-v5`**, with the lenses, windows, ports and
+copper barrels described in
+[v5 optics](../docs/SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel).
+v5 campaigns are analysed with the native ROOT analyzer only, and without
+`--scenario`, because internal activities do not enter an external run.
+`--model cygno-copper-cathode-v4` stays selectable. Both have one solid copper cathode
 with the unchanged 60 µm envelope; only GEMs have 50 µm PMMA cores and 5 µm
 copper skins. The common vessel is **electroformed copper (`G4_Cu`, 8.96 g/cm³)**,
 with closed **5 mm walls**. External transport uses GPS sources only and never
@@ -26,8 +31,8 @@ inputs are explicit **proxy scenarios**, not validated site predictions; see
   Φ × 4πR² for the supplied inward-current gamma flux Φ = 0.46 cm⁻² s⁻¹. N
   primaries represent a live time N / (Φ × 4πR²). For the default water tank
   R = 7103.57 mm, so the rate is 2.917 × 10⁶ s⁻¹ and **10⁹ primaries are
-  342.8 s of hall exposure** (copper or no shield: R = 4567.39 mm,
-  1.206 × 10⁶ s⁻¹, 829.3 s). Analyses read R from the campaign.
+  342.8 s of hall exposure** (copper or no shield: R = 4672.48 mm,
+  1.262 × 10⁶ s⁻¹, 792.4 s). Analyses read R from the campaign.
 - **Shield.** One of the three options below.
 - **Physics.** `QGSP_BIC_HP_EMZ + G4RadioactiveDecayPhysics`. The gas steps
   are written and grouped exactly as in internal mode (see
@@ -36,13 +41,13 @@ inputs are explicit **proxy scenarios**, not validated site predictions; see
 | Shield | Select with | What is built | Source radius (`cygno-11x7-v1`) |
 |---|---|---|---|
 | Water tank (**default**) | nothing, or `--shield water-tank` | `G4_WATER` cylinder, Ø 9.6 m × 10.2 m, axis vertical (y), centred on the detector; an air cavity holds vessel and cameras | 7103.57 mm |
-| Copper box | `--shield copper20` | Four closed 5 cm `G4_Cu` box shells (20 cm) around the same air cavity | 4567.39 mm |
-| None | `--shield none` | Detector in air (control) | 4567.39 mm |
+| Copper box | `--shield copper20` | Four closed 5 cm `G4_Cu` box shells (20 cm) around the same air cavity | 4672.48 mm |
+| None | `--shield none` | Detector in air (control) | 4672.48 mm |
 
 The air cavity is the detector envelope including the outside cameras plus
-10 mm on each side. For `cygno-11x7-v1` that leaves about 2.27 m of water above
-and below the vessel, 2.0 m at the sides, 3.65 m in front of and behind the
-cavity centre, and at least 1.78 m at the cavity's vertical edges (the tank is
+10 mm on each side. For `cygno-11x7-v1` with v5 that leaves about 2.27 m of water above
+and below the vessel, 2.0 m at the sides, 3.33 m in front of and behind the
+cavity, and at least 1.65 m at the cavity's vertical edges (the tank is
 round, the cavity a box). **Not modelled:** any housing wall around the cavity,
 the steel tank wall, the tank floor/roof or supports, a muon veto, the hall or
 rock. `legacy-25x3` (12.6 m long) does not fit and is rejected; use
@@ -103,7 +108,7 @@ target; the supplied configs default to 1000 primaries.
 # Directory: $CYGNO_SRC; qualified common environment, fresh campaign directory.
 cd "$CYGNO_SRC"
 python3 external/study/simulate.py --config external/config/hall-c-gamma-2026-proxy.json \
-  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/external-v4-gamma-water-production-NEW" \
+  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/external-v5-gamma-water-production-NEW" \
   --primaries 1000000 --output-mode compact
 ```
 
@@ -166,7 +171,9 @@ grouping, cuts, tables and figures. Only the normalization and the labels change
   both analyzers with a message asking for a fresh external campaign. They
   cannot be reanalysed.
 
-### Python
+### Python (v4 and older)
+
+The Python analysis refuses v5 campaigns; use native ROOT for them.
 
 Create/activate the [shared Python environment](../docs/SETUP.md#python-analysis-environment-either-workflow),
 then analyze the complete campaign or join:
@@ -174,7 +181,7 @@ then analyze the complete campaign or join:
 ```bash
 # Directory: $CYGNO_SRC on the analysis machine; Python venv active.
 cd "$CYGNO_SRC"
-python external/analysis/analyze.py --input "$CYGNO_RUNS/external-v4-gamma-water-production-NEW" \
+python external/analysis/analyze.py --input "$CYGNO_RUNS/external-v5-gamma-water-production-NEW" \
   --output "$CYGNO_ANALYSIS_RUNS/external-gamma-water-python-NEW"
 ```
 
@@ -193,7 +200,7 @@ The internal analyzer [`AnalyzeCompactCampaign`](../analysis/common_c++/README.m
 detects an external campaign or join and needs no other option:
 
 ```bash
-"$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/external-v4-gamma-water-production-NEW" \
+"$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" "$CYGNO_RUNS/external-v5-gamma-water-production-NEW" \
   "$CYGNO_ANALYSIS_RUNS/external-gamma-water-root-NEW" [--coincidence-ns VALUE]
 ```
 
@@ -204,7 +211,7 @@ the extra stacks/overlays under `figures/`. It checks campaign identity,
 accounting and `SimulationMetadata` (mode, shield, physics list, source and
 shield hashes, source radius) but, like the internal one, does not hash files;
 run the Python analysis or `external/merge/merge.py --verify` for that. For the
-same campaign, both analyzers give identical counts, rates and spectra for the
+same v4 campaign, both analyzers give identical counts, rates and spectra for the
 no-cut and fiducial selections.
 
 ## Scientific references and boundaries

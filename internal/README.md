@@ -1,8 +1,15 @@
 # Internal — component radioactivity
 
 An independent workflow using the [common Geant4 build](../README.md).
-**Current v4** uses a solid EFCu cathode, Acrylic-core GEMs and
-**22 material contributions** in `cygno-radioassay-v4.json` by default.
+**The default is v5** (`cygno-optics-v5`, `cygno-radioassay-v5.json`):
+**33 material contributions**, 35 with `--gas-bkg yes`. Lens and window
+activities are left open in the matrix and are given to the native ROOT analyzer
+with `--scenario`; the Python analysis refuses v5. See
+[analysis](../docs/ANALYSIS.md) and [scenarios](../docs/STUDY_SOURCES.md#v5-activity-scenarios).
+Only the single-plane layouts are possible.
+
+**v4** stays selectable with `cygno-11x7-v4.json`. It uses a solid EFCu cathode, Acrylic-core GEMs and
+**22 material contributions** in `cygno-radioassay-v4.json`.
 `--gas-bkg yes` adds **C14 and Rn222** (24 contributions;
 `cygno-radioassay-v4-gas-v1`). Both are optimistic extrapolations, not CYGNO
 measurements; see [gas assumptions, normalization and commands](../docs/GAS_BACKGROUNDS.md). Lens activity is Bq/piece
@@ -34,15 +41,15 @@ All commands below start from that root and use external output directories.
 ```bash
 # Directory: $CYGNO_SRC; common Geant4 environment/build from setup.
 cd "$CYGNO_SRC"
-python3 internal/study/preflight.py --build "$CYGNO_BUILD" --model cygno-copper-cathode-v4 \
-  --output "$CYGNO_RUNS/internal-v4-preflight-NEW"
-python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v4.json \
-  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-v4-smoke-NEW" \
+python3 internal/study/preflight.py --build "$CYGNO_BUILD" --model cygno-optics-v5 \
+  --output "$CYGNO_RUNS/internal-v5-preflight-NEW"
+python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v5.json \
+  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-v5-smoke-NEW" \
   --mode smoke --primaries 2 --output-mode compact --jobs 1
 ```
 
 The runner also performs its own mandatory four-case U238/Th232/Bi212 preflight.
-All 22 jobs (24 with gas) must pass even for a tiny complete smoke. The macOS PART122 failure
+All 33 jobs (35 with gas) must pass even for a tiny complete smoke. The macOS PART122 failure
 remains open; use an environment where this gate passes. A complete smoke tests
 software, not a statistically meaningful background prediction.
 
@@ -54,8 +61,8 @@ in [validation](../docs/TWO_STAGE_VALIDATION.md), run:
 ```bash
 # Directory: $CYGNO_SRC; same common build/environment, fresh campaign directory.
 cd "$CYGNO_SRC"
-python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v4.json \
-  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-v4-production-NEW" \
+python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v5.json \
+  --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-v5-production-NEW" \
   --primaries 10000000 --output-mode compact --jobs 1 --archive
 ```
 
@@ -69,7 +76,7 @@ saved matrix, without another flag. Repeat the identical command to resume;
 failed jobs require `--retry-failed`. Scientific identity changes require a new
 campaign directory. See [operation, storage and recovery](docs/WORKFLOW.md).
 
-The executable defaults to v4 in both modes; the runner always passes the
+The executable defaults to v5 in both modes; the runner always passes the
 configured model. Historical workflows are documented separately in
 [model history](../docs/history/DETECTOR_MODELS.md).
 
@@ -93,14 +100,14 @@ link differences. It compiles `AnalyzeCompactCampaign` separately from Geant4
 into `CYGNO_ANALYSIS_BIN`; no Geant4 or Python is needed on the ROOT worker.
 
 Use the complete unpacked compact campaign above as input and a **new** analysis
-directory. The current v4 analyzer checks the matching matrix. Raw, both, partial campaigns and
+directory. The analyzer checks the matching matrix; v5 also needs `--scenario FILE`. Raw, both, partial campaigns and
 archives are not native inputs; use Python for those storage modes. Output
 includes `analysis.root`, historical Figure 7.5/7.6 spectra, topology figures,
 `summary.txt`, `cutflow.md` and normalization provenance. The extra topology
 selections are native-analysis studies; Python's canonical report retains the
 two historical selections.
 
-## Python analysis
+## Python analysis (v4 and older)
 
 Create/activate the [shared Python environment](../docs/SETUP.md#python-analysis-environment-either-workflow),
 then run either input form below (different outputs):
@@ -132,7 +139,7 @@ and separately record `normalization-scenario.json`.
 are intentional relative symlinks to their historical locations. Keep them when
 copying the checkout; root paths remain supported. `macros` exposes `config/cygno`;
 `legacy` contains historical combined workflows, not production defaults.
-The stable `GEMsPolyimide` ID denotes GEM PMMA cores in v4; PMMA50 is a
+The stable `GEMsPolyimide` ID denotes GEM PMMA cores in v4 and v5; PMMA50 is a
 study choice, not a claim about installed CYGNO foils. Internal physics is
 `QGSP_BIC_EMZ + G4RadioactiveDecayPhysics`, unshielded. Retained grouping,
 first-position fiducialization and heavy-ion stopping are internal assumptions;

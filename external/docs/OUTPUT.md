@@ -36,7 +36,7 @@ species). Both analyzers refuse them and ask for a fresh external campaign.
 | PhysicsList | string `QGSP_BIC_HP_EMZ` (RDM also registered) |
 | SourceHash | SHA256 of compiled source inputs |
 | ExternalGeometryHash | SHA256 of shared `common/ExternalGeometry.hh` |
-| SourceRadius_mm | double, actual source-sphere radius: 7103.57 mm for `water-tank`; enclosing copper corner + 100 mm for `copper20` and `none` (4567.39 mm for `cygno-11x7-v1`) |
+| SourceRadius_mm | double, actual source-sphere radius: 7103.57 mm for `water-tank`; enclosing copper corner + 100 mm for `copper20` and `none` (4672.48 mm for `cygno-11x7-v1` with v5, 4567.39 mm with v4) |
 
 `GeometryHash` still identifies the unmodified common detector dimensions.
 The **full external identity** additionally requires shielding selection, external

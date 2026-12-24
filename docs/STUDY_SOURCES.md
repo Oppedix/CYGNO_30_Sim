@@ -1,6 +1,40 @@
-# Current v4 radioactive-source specification
+# Radioactive-source specification
 
-The only active default is **`cygno-copper-cathode-v4` / `cygno-radioassay-v4`**,
+The default is **`cygno-optics-v5` / `cygno-radioassay-v5`**. The
+[v5 matrix](../config/study/cygno-radioassay-v5.json) has **33 material
+contributions**, or **35 contributions** with `--gas-bkg yes`
+(`cygno-radioassay-v5-gas-v1`). It keeps every v4 source except the lens, and adds
+the lens elements, the windows and the lens barrels.
+
+## v5 activity scenarios
+
+The matrix fixes 21 of the 33 activities. The other **12**, U238, Th232 and K40 of
+`LensSilica`, `LensPMMA`, `LensPC` and `Windows`, have no value in the matrix: a
+scenario file gives them at analysis time. One simulation can therefore be
+analysed with several scenarios, without new transport:
+
+```bash
+AnalyzeCompactCampaign CAMPAIGN OUTPUT --scenario config/study/scenarios/measured.json
+```
+
+A scenario must give exactly these 12 values and can never replace a fixed one.
+All values are Bq/kg; `<` is an upper limit used as the value.
+
+| Component | [`measured`](../config/study/scenarios/measured.json) U238 / Th232 / K40 | Sample | [`optimistic`](../config/study/scenarios/optimistic.json) U238 / Th232 / K40 | Source |
+|---|---|---|---|---|
+| LensSilica | <6.2e-4 / <3.3e-4 / (8 ± 4)e-3 | Heraeus Spectrosil disks, HPGe GeMPI4 | <1.86e-5 / <9.338e-7 / 1.6775e-5 | Heraeus quartz, [nEXO Table 6.1][lens] |
+| LensPMMA | (1.5 ± 0.4)e-3 / (1.0 ± 0.3)e-3 / <1.6e-2 | PMMA PCI DDT113 | 9.05e-6 / 5.05e-6 / 7.12e-5 | Reynolds UVT acrylic, [Arnquist Table 1][pmma]; K40 is the old-table proxy |
+| LensPC | (7 ± 2)e-4 / (3 ± 1)e-4 / (7 ± 2)e-3 | TECANAT DDT8896 | 9.05e-6 / 5.05e-6 / 7.12e-5 | **assumption**: PMMA values, no ultra-pure polycarbonate assay found |
+| Windows | same as LensPMMA | PMMA PCI DDT113 | same as LensPMMA | same as LensPMMA |
+
+Secular equilibrium is assumed. In `measured` the tightest value of each chain
+is used for the whole chain: Ra226 for U238 and Th228 for Th232. Each file states
+the basis and source of every value. To add a scenario, copy one of the files
+and change `scenario_id` and the values.
+
+## v4
+
+**`cygno-copper-cathode-v4` / `cygno-radioassay-v4`** stays selectable,
 with SNO acrylic GEM cores and a 5 mm electroformed-copper vessel, plus the Heraeus quartz lens
 assay converted using **1 kg per physical lens**.
 The [canonical JSON](../config/study/cygno-radioassay-v4.json) has **22 material
@@ -10,7 +44,7 @@ nine categories, under the existing `cygno-radioassay-v4-gas-v1` identity.
 Model IDs, component IDs and CLI are retained. External GPS transport uses the
 same detector but its own environmental source normalization.
 
-## All active component assays at a glance
+## Fixed component assays at a glance (v4 and v5)
 
 Activities are source-head values. `<` means an upper limit used numerically as
 the nominal activity, not a measurement. Missing K sources are omitted. Transport
@@ -23,8 +57,9 @@ materials describe the existing Geant4 solids, not proven manufacturing choices.
 | Cathode | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Same retained assay, applied to entire solid slab. [Thesis Table 7.1][thesis] |
 | RingSupports | PMMA, C5H8O2 | Reynolds UVT solid acrylic | 9.05e-6 | 5.05e-6 | 7.12e-5 | Bq/kg | U/Th measurements, uncertainties unreported for chosen conservative replicate; K unmeasured old-table proxy. [Arnquist Table 1 p.7][pmma]; K [Table 7.1][thesis] |
 | RingStrips | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Retained table values; K absent. [Thesis Table 7.1][thesis] |
-| Vessel | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Retained table values; K absent. Closed 5 mm shell, dimensions retained. [Thesis Table 7.1][thesis] |
-| Lens | Silicon Dioxide, SiO2 | Heraeus quartz, NAA | <1.86e-5 | <9.338e-7 | (1.6775 ± 0.122)e-5 | Bq/piece | U/Th 90% CL flip-flop limits; K central measurement and published Gaussian error. 1 kg/physical lens; mass source: “Lens mass  measured from cygno team”. [nEXO Table 6.1, printed p.141][lens] |
+| Vessel | G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Retained table values; K absent. 5 mm shell, closed in v4, with gas-filled ports in v5. [Thesis Table 7.1][thesis] |
+| LensBarrel | v5 only: G4_Cu | EFCu | 1.31e-7 | 3.4e-8 | omitted | Bq/kg | Vessel values. **Copper is our assumption**, Lobre does not state the material; see [geometry](SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel). |
+| Lens | v4 only: Silicon Dioxide, SiO2 | Heraeus quartz, NAA | <1.86e-5 | <9.338e-7 | (1.6775 ± 0.122)e-5 | Bq/piece | U/Th 90% CL flip-flop limits; K central measurement and published Gaussian error. 1 kg/physical lens; mass source: “Lens mass  measured from cygno team”. [nEXO Table 6.1, printed p.141][lens] |
 | Sensors | G4_Si | Silicon | 0.002 | 0.0028 | 0.009 | Bq/kg | Retained table values; measurement/limit confidence not established by retained transcription. [Thesis Table 7.1][thesis] |
 | Resistors | ResistorFusedSilica, SiO2 | Completed MBNL, Suprasil 300/aSi/Ti/Pd | 3.1324317694119256e-8 | 4.770319948916886e-9 | 1.4155278222802016e-7 | Bq/reference-piece | Measurements: U 4.30±0.20 ppt, Th 2.00±0.16 ppt, natural K 7.90±0.20 ppb; analytical precision, not propagated. [Anker Table 9][resistor], [MacLellan Table IV row 60][radioassay] |
 | Gas (optional) | CYGNO_gas, He/CF4 | Optimistic transferred benchmarks | — | — | — | Bq/kg mixture | C14=4.716324681686152e-5; Rn222=1e-6. Assumptions, not CYGNO measurements. [Gas sources and provenance](GAS_BACKGROUNDS.md) |
@@ -76,7 +111,10 @@ confidence conventions, upper-limit flags, chain assumptions and conversion cons
 
 ## Normalization, integrity and execution
 
-Contributions: GEM core2 + GEM copper2 + cathode2 + supports3 + strips2 + vessel2
+v5 contributions: GEM core2 + GEM copper2 + cathode2 + supports3 + strips2 + vessel2
++ barrel2 + sensors3 + resistors3 + LensSilica3 + LensPMMA3 + LensPC3 + windows3
+= **33** (35 with gas).
+v4 contributions: GEM core2 + GEM copper2 + cathode2 + supports3 + strips2 + vessel2
 + lenses3 + sensors3 + resistors3 = **22** (24 with gas). There is no GEM K job.
 U/Th secular equilibrium is a modelling assumption, not proven by chain-head
 assays; K40 is a single parent. Material macros reset stop controls to 0/0;
@@ -95,8 +133,8 @@ identity and must not be relabeled or reweighted into this configuration.
 
 ```bash
 # Repository root; environment/path setup from SETUP.md.
-python3 study/source_matrix.py config/study/cygno-radioassay-v4.json
-python3 study/simulate.py --config config/study/cygno-11x7-v4.json --list
+python3 study/source_matrix.py config/study/cygno-radioassay-v5.json
+python3 study/simulate.py --config config/study/cygno-11x7-v5.json --list
 ```
 
 See the [internal guide](../internal/README.md), [cluster/CNAF commands](../internal/docs/WORKFLOW.md)

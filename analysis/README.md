@@ -7,7 +7,10 @@
 
 # Canonical analysis
 
-Current internal v4 uses `cygno-copper-cathode-v4` and the matching
+**The Python analysis stops at v4 and refuses `cygno-optics-v5`**; use the native
+[ROOT analyzer](common_c++/README.md) with `--scenario` for the default v5.
+
+Internal v4 uses `cygno-copper-cathode-v4` and the matching
 22-contribution `cygno-radioassay-v4` matrix by default, or the optional
 24-contribution `cygno-radioassay-v4-gas-v1` with distinct C14/Rn222 gas categories
 in every aggregate and plot. See [gas provenance](../docs/GAS_BACKGROUNDS.md). Both pipelines preserve the matrix

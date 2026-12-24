@@ -6,10 +6,13 @@ separate implementation. Python spectra/reporting and
 `analysis/reference_cpp/` share the optional gas contribution/category contract; `analysis/common/topology.py` is a small
 opt-in semantic oracle for the two additional detector-topology selections.
 
-Input is a **completed, unpacked v4 campaign (22 material contributions, or 24 with gas)** produced by
+Input is a **completed, unpacked campaign** (v5: 33 material contributions, or 35 with
+gas; v4: 22 or 24) produced by
 `study/simulate.py` with compact output, campaign schema 3, output schema 1,
 or an **external campaign or join** (see [External campaigns](#external-campaigns)).
 The analyzer uses saved layouts, quantities and generated-primary accounting.
+`cygno-optics-v5` accepts `cygno-radioassay-v5` or `cygno-radioassay-v5-gas-v1` and
+**needs `--scenario FILE`**, see [Scenarios](#scenarios-v5).
 `cygno-copper-cathode-v4` accepts `cygno-radioassay-v4` or the gas-enabled
 `cygno-radioassay-v4-gas-v1`, strictly matching the saved campaign flag.
 The latter adds separate `Gas C14` and `Gas Rn222` categories to every stack,
@@ -94,20 +97,34 @@ Fast-math builds are explicitly rejected.
 ## Run
 
 The interface is `AnalyzeCompactCampaign CAMPAIGN_DIR NEW_OUTPUT_DIR
-[--coincidence-ns VALUE]`, with a positive finite window. **Default: 1 ns**,
+[--coincidence-ns VALUE] [--scenario FILE]`. The coincidence window is positive and
+finite. **Default: 1 ns**,
 an explicit feasibility assumption, not an established detector time resolution.
-For the compact v4 production campaign from the Internal guide:
+For the compact v5 production campaign from the Internal guide:
 
 ```bash
 # Directory: $CYGNO_SRC; ROOT runtime active, complete unpacked input present here.
 cd "$CYGNO_SRC"
 "$CYGNO_ANALYSIS_BIN/AnalyzeCompactCampaign" \
-  "$CYGNO_RUNS/internal-v4-production-NEW" \
-  "$CYGNO_ANALYSIS_RUNS/internal-v4-root-NEW" --coincidence-ns 1
+  "$CYGNO_RUNS/internal-v5-production-NEW" \
+  "$CYGNO_ANALYSIS_RUNS/internal-v5-measured-NEW" \
+  --scenario config/study/scenarios/measured.json
 ```
 
+### Scenarios (v5)
+
+The v5 matrix has no activity for 12 lens and window contributions. The scenario
+file must give exactly those 12, each with a positive value in Bq/kg, a basis and a
+source; a missing, extra or already fixed contribution is an error. Run the same
+campaign again with `optimistic.json` and another output directory to compare: only
+the 12 scales change. The scenario name is written in the captions, `summary.txt`,
+`normalization-scenario.json` and `provenance/NormalizationScenario`, and the file is
+copied to `scenario.json` and into `provenance/`. For v4 and older models, and for
+external campaigns, `--scenario` is refused. Values and sources are in
+[STUDY_SOURCES](../../docs/STUDY_SOURCES.md#v5-activity-scenarios).
+
 Both paths are on the analysis machine after transfer if needed. Always use a
-new output path and a newly transported v4 campaign. Historical reconstruction
+new output path and a newly transported campaign. Historical reconstruction
 instructions are isolated in [model history](../../docs/history/DETECTOR_MODELS.md).
 
 The output directory must not exist and must be outside the input campaign.
@@ -141,7 +158,7 @@ CAMPAIGN_DIR/
         └── <manifest.data_path>
 ```
 
-1. The ordered `matrix.json.contributions` array supplies all 22 saved v4 material rows (24 including optional gas),
+1. The ordered `matrix.json.contributions` array supplies all saved material rows (v5: 33, v4: 22; two more with gas),
    each row's activity, activity unit, component, and reporting category.
 2. `jobs/<id>/manifest.json` supplies the completed job's **`attempt`** and
    **`data_path`**. The program checks agreement with `campaign.json.job_records`
@@ -379,6 +396,10 @@ the campaign matrix:
 | Gas Rn222 (optional) | Same Gas mass: Rn222 short chain, Bq/kg mixture | 1 |
 | **Gas-enabled total** | Ten physical source families | **24** |
 
+In v5, `Camera Lenses` is LensSilica + LensPMMA + LensPC (9 contributions, Bq/kg), and
+two categories are added: `Windows` (U238, Th232, K40) and `Lens Barrels` (U238,
+Th232). The totals are **33**, or **35** with gas.
+
 The completed MBNL resistor assay supplies U238/Th232 equilibrium-assumption jobs and one K40 job. Per-piece activity is based on the nominal 17-mm Suprasil reference tube, never the compact transport-box mass. See [material provenance](../../docs/STUDY_SOURCES.md).
 GEMs, Cathodes and Field Cage combine separately normalized component histograms. The
 program does not implement or change decay-chain physics.
@@ -431,8 +452,8 @@ contributions/<contribution-id>/
   raw_fiducial_20mm                TH1D, unweighted MC group counts
   raw_fiducial_20mm_single_volume  TH1D, unweighted MC group counts
   raw_fiducial_20mm_single_volume_prompt_single_site  TH1D, unweighted counts
-SelectionEnergyWindows            TTree: N × 4 × 6 (N=22, or 24 with gas) explicit selection windows
-ExactEnergyWindows                TTree: N × 2 × 6 (N=22, or 24 with gas) contribution windows
+SelectionEnergyWindows            TTree: N × 4 × 6 (N = matrix rows) explicit selection windows
+ExactEnergyWindows                TTree: N × 2 × 6 (N = matrix rows) contribution windows
 Normalization                     TTree: activity/unit, quantity, measured
                                         primaries, scale, processed groups, path
 provenance/                       Campaign/layout/fingerprint/ROOT version,
@@ -456,7 +477,7 @@ reconstruction of each normalized contribution without rereading the campaign.
 For example, in ROOT started from `$CYGNO_ANALYSIS_RUNS` (the analysis output parent):
 
 ```cpp
-TFile file("internal-v4-root-NEW/analysis.root");
+TFile file("internal-v5-measured-NEW/analysis.root");
 file.Get<TH1D>("no_cut/total")->Draw("HIST");
 file.Get<TTree>("ExactEnergyWindows")->Scan("Contribution:Window:Count:RatePerYear", "Fiducial==1");
 ```
@@ -480,7 +501,7 @@ for `all`, `gt10`, and `gt10_le400`.
 
 ## Equivalence checks
 
-Current v4 regression coverage is recorded in [v4 validation](../../docs/V4_VALIDATION.md).
+v4 regression coverage is recorded in [v4 validation](../../docs/V4_VALIDATION.md).
 Synthetic 22-contribution campaigns compare all Python/native ROOT scales,
 windows, bins, flows, variances and category sums. Lens rows use Bq/piece and
 placement counts. Historical equivalence evidence is preserved in

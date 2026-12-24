@@ -1,6 +1,27 @@
-# Internal v4 analysis and normalization
+# Internal analysis and normalization
 
-The current model/matrix pair is `cygno-copper-cathode-v4` /
+**v5 (default).** `cygno-optics-v5` campaigns are analysed only by the native
+[`AnalyzeCompactCampaign`](../analysis/common_c++/README.md); the Python analysis
+stops with a message that says so. The matrix leaves 12 lens and window
+activities open, so `--scenario FILE` is **required**:
+
+```bash
+for s in measured optimistic; do
+  AnalyzeCompactCampaign "$CYGNO_RUNS/CAMPAIGN" "$CYGNO_ANALYSIS_RUNS/CAMPAIGN-$s" \
+    --scenario "$CYGNO_SRC/config/study/scenarios/$s.json"
+done
+```
+
+Both outputs come from the same simulated events: the counts are identical and
+only the weights of the 12 open contributions change. The scenario name appears in
+the figure captions, in `summary.txt`, in `normalization-scenario.json` and as
+`NormalizationScenario` in `analysis.root`; the file itself is copied to
+`scenario.json`. The option is refused for older models and for external
+campaigns. v5 adds two reporting categories, `Windows` and `Lens Barrels`, and
+`Camera Lenses` sums the silica, PMMA and polycarbonate elements. See the
+[scenario values](STUDY_SOURCES.md#v5-activity-scenarios).
+
+**v4.** The model/matrix pair is `cygno-copper-cathode-v4` /
 `cygno-radioassay-v4` (22 material contributions), or the optional
 `cygno-radioassay-v4-gas-v1` (24 contributions). Analyze newly transported v4 campaigns
 in new output directories. Existing v3 transport cannot be relabeled or

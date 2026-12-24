@@ -1,6 +1,6 @@
 # Architecture and event lifecycle
 
-For current internal v4, start with `config/study/cygno-11x7-v4.json` and a generated study macro, then follow this path:
+For the default internal v5, start with `config/study/cygno-11x7-v5.json` and a generated study macro, then follow this path:
 
 ```text
 macro → primary sampler → Geant4 transport/TrackingAction → sensitive gas StepRecord

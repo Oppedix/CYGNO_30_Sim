@@ -6,11 +6,21 @@ Build it once; choose the workflow at run time.
 | Area | Responsibility | Start here |
 |---|---|---|
 | **Common** | Geant4 application, geometry, materials, CAD/reference context and shared technical documentation | [Setup and build](docs/SETUP.md), [module geometry](docs/SINGLE_MODULE_GEOMETRY.md), [layouts](docs/LAYOUT.md), [shielding](docs/EXTERNAL_SHIELDING.md) |
-| **Internal** | Component radioactivity; **v4** | [Internal guide](internal/README.md) |
+| **Internal** | Component radioactivity; **v5** | [Internal guide](internal/README.md) |
 | **External** | LNGS hall gamma (and neutron) proxy scenarios; detector in a **water tank** by default, 20 cm copper box with `--shield copper20` | [External guide](external/README.md) |
 
 The active detector uses analytical Geant4 solids, not an imported CAD detector.
-Both modes default to **`cygno-copper-cathode-v4`**: one solid EFCu cathode
+Both modes default to **`cygno-optics-v5`**: four cameras per side of each module,
+each with a 12-element silica, PMMA and polycarbonate lens in a copper barrel
+(copper is our assumption), an acrylic window and a gas-filled port in the 5 mm
+copper vessel. Internal radioactivity has 33 contributions (35 with
+`--gas-bkg yes`). The lens and window activities are not fixed: the native ROOT
+analyzer reads them from a [scenario file](docs/STUDY_SOURCES.md#v5-activity-scenarios),
+`measured` or `optimistic`, so one simulation serves both. See
+[v5 optics](docs/SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel).
+
+**`cygno-copper-cathode-v4`** stays selectable; the rest of this section
+describes it. It has the same module interior: one solid EFCu cathode
 per module, with Acrylic/PMMA cores and copper skins only in the GEMs.
 The cathode envelope remains 500 × 800 × 0.060 mm. Internal radioactivity uses
 22 contributions from `cygno-radioassay-v4` by default; `--gas-bkg yes` adds
@@ -70,7 +80,7 @@ complete internal campaigns of smoke/qualification size), see the
 For local Geant4 11.3.1 activation, clean builds and both layout GUIs, see the
 [short macOS GUI guide](docs/GEANT4_11.3.1_GUI.md).
 
-- [Source activities and v4 provenance](docs/STUDY_SOURCES.md)
+- [Source activities and provenance](docs/STUDY_SOURCES.md)
 - [Code guide](docs/CODE_GUIDE.md) and [directory/compatibility review](docs/INTERNAL_EXTERNAL_REVIEW.md)
 - [Internal output](docs/OUTPUT.md), [analysis](docs/ANALYSIS.md), [validation](docs/TWO_STAGE_VALIDATION.md)
 - [External physics](external/docs/PHYSICS.md), [output](external/docs/OUTPUT.md), [validation](external/docs/VALIDATION.md)

@@ -1,6 +1,11 @@
-# External v4 validation
+# External validation
 
-Both modes default to `cygno-copper-cathode-v4`. `detector_v4` compares complete
+Both modes default to `cygno-optics-v5`. `external_v5_copper20` and
+`external_v5_water-tank` run the shield and source checks below on it, and
+`optics_v5_water` checks its optics inside the water tank. On 2026-12-24
+(macOS/arm64, Geant4 11.4.2) 200,000 gammas with the water tank gave no groups and
+20,000 without shield gave 82; the native analyzer completed both.
+The other tests in this page run on v4. `detector_v4` compares complete
 placement audits and material/mass/count exports between modes on all layouts.
 It proves the single copper cathode and unchanged lens transport against the
 explicit archived v3 model. Python and ROOT checks reject model mismatches and
@@ -20,7 +25,7 @@ external ion recoils are not stopped. CTest runs:
 | `external_water_rejects_legacy-25x3` | `water-tank` | `legacy-25x3` is refused with the "does not fit inside the water tank" error |
 
 ```bash
-ctest --test-dir "$CYGNO_BUILD" --output-on-failure -R 'detector_v4|external_'
+ctest --test-dir "$CYGNO_BUILD" --output-on-failure -R 'detector_v|external_|optics_v5_water'
 python -m unittest discover -s tests -p test_external.py -v
 ```
 

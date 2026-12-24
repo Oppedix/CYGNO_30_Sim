@@ -2,10 +2,15 @@
 
 ## Scientific identity
 
-The single current model is `cygno-copper-cathode-v4 / uniform-volume-v1`.
-Use `config/study/cygno-11x7-v4.json` for the planar 77-module campaign;
-`samuele.json` and smoke A/B also select v4 with their retained layouts.
-The default `cygno-radioassay-v4.json` has 22 material contributions, nine physical
+The default model is `cygno-optics-v5 / uniform-volume-v1`. Use
+`config/study/cygno-11x7-v5.json` for the planar 77-module campaign; `samuele.json`
+also selects v5. Its matrix has 33 material contributions and nine reporting
+categories (35 and eleven with gas), and its analysis needs a
+[scenario file](STUDY_SOURCES.md#v5-activity-scenarios) and the native ROOT analyzer.
+
+`cygno-copper-cathode-v4` stays selectable with `cygno-11x7-v4.json`. Smoke A/B
+stay on v4, because they compare layouts and one of them has three planes.
+The v4 matrix `cygno-radioassay-v4.json` has 22 material contributions, nine physical
 families and seven reporting categories. `--gas-bkg yes` adds C14/Rn222 in sensitive
 gas, yielding `cygno-radioassay-v4-gas-v1` with 24 contributions and nine categories.
 See [gas science and operation](GAS_BACKGROUNDS.md). Gas mode is fingerprinted;
@@ -38,7 +43,7 @@ Campaign-level parallel execution uses a positive `--jobs` limit (default `1`):
 # Directory: repository root; common Geant4 environment active.
 cd "$CYGNO_SRC"
 python3 study/simulate.py \
-  --config config/study/cygno-11x7-v4.json \
+  --config config/study/cygno-11x7-v5.json \
   --build "$CYGNO_BUILD" \
   --output "$CYGNO_RUNS/samuele-100k" \
   --primaries 100000 \
@@ -112,7 +117,7 @@ concurrency is absent from config and campaign/job fingerprints. Completed
 contributions are verified and reused. As in sequential execution, an individual
 job failure is recorded while the remaining selected contributions continue;
 `--retry-failed` is still required to retry failures. Full matrix coverage
-(22/22 v4, or 24/24 with gas) exits 0;
+(33/33 v5, 22/22 v4; two more with gas) exits 0;
 runner, configuration and preflight errors exit 1.
 
 Ctrl-C stops new submissions and signals all active invocations to cancel. At
@@ -137,7 +142,7 @@ build/data paths to exist. Changing source/build/data/config cannot resume it.
 ## Packaging and transfer
 
 `--archive` or `python3 -m study.archive --input CAMPAIGN` requires the selected matrix
-to be complete (22/22 v4, or 24/24 with gas). Archives include failed earlier attempts
+to be complete (33/33 v5, 22/22 v4; two more with gas). Archives include failed earlier attempts
 as well as successful ones, probe/preflight logs, all snapshots and provenance. `SHA256SUMS.json` covers
 every packaged regular file except itself; the external `.tar.gz.sha256` checks
 the entire archive. The archive is verified before publication. Existing archives

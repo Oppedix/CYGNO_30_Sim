@@ -1,6 +1,6 @@
-# Current v4 validation contract
+# v4 validation contract
 
-The default is `cygno-copper-cathode-v4` with `cygno-radioassay-v4`:
+The default model is now [v5](TWO_STAGE_VALIDATION.md). This page covers `cygno-copper-cathode-v4` with `cygno-radioassay-v4`:
 **22 material contributions**, or **24** with optional gas backgrounds.
 The common vessel is **electroformed copper (`G4_Cu`, 8.96 g/cm³)**, with closed
 **5 mm walls** and unchanged dimensions and placement. It uses the EFCu U/Th

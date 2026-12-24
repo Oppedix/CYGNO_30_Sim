@@ -1,8 +1,36 @@
 # Known issues and scientific decisions
 
-The current model is `cygno-copper-cathode-v4` in both modes. The combined default has 22 internal material
-contributions (24 with optional gas). The 5 mm electroformed-copper vessel requires a rebuilt application and fresh
-internal and external campaigns. The solid EFCu
+The default model is `cygno-optics-v5` in both modes, with 33 internal material
+contributions (35 with optional gas). `cygno-copper-cathode-v4` (22, or 24 with gas)
+stays selectable. A new model needs a rebuilt application and fresh internal and
+external campaigns.
+
+## v5 optics
+
+- **Barrel material.** Lobre does not state it. Electroformed copper with the
+  vessel activities is our design assumption, see
+  [geometry](SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel).
+- **Lens and window activities** are not fixed in the matrix. They come from a
+  [scenario file](STUDY_SOURCES.md#v5-activity-scenarios) chosen in the analysis.
+  In `measured`, limits are used as values. In `optimistic`, the polycarbonate
+  uses the PMMA values as an assumption, because no ultra-pure polycarbonate
+  assay was found.
+- **Plastic lens shapes** were read from a drawing, not from manufacturing data.
+- **Not simulated:** camera electronics, L12 flange, small retaining rings,
+  aperture stop, and the gas outside the drift volumes as a radioactive source.
+- **Air wedge.** Light leaving a flat window crosses up to about 5.5 mm of air
+  before the convex L1, because only the L1 vertex touches the window.
+- **Layouts.** Single-plane only; `cygno-5x5x3-v1` is rejected. The A/B layout
+  comparison configs `smoke-A.json` and `smoke-B.json` therefore stay on v4.
+- **Python analysis** refuses v5. Use the native ROOT analyzer.
+- **Overlap checks** report no overlap in any volume added by v5. The field-cage
+  intersections listed below are inherited from v4 and unchanged.
+- **Drawing.** Geant4 cannot draw the lenses with 40, 48, 60 or 72 segments per
+  circle; 24 (its default) and 36 work. Transport is not affected.
+
+## v4 detector
+
+The solid EFCu
 cathode fills the retained 60 µm envelope; GEMs alone retain PMMA50/Cu5 skins.
 The 500 mm gas volumes meet cathode and first GEM faces exactly.
 Lens activity uses physical-lens Bq/piece from `nEXO-1805.11142v2-table6.1-Heraeus-quartz`;
@@ -21,7 +49,9 @@ Rn222 test also fails with PART122 while registering Po214; C14 passes in all
 three storage modes. [Gas validation](GAS_VALIDATION.md) separates passing
 software/analysis checks from incomplete transport qualification.
 
-## Unresolved current geometry assumptions
+## Unresolved geometry assumptions
+
+The field-cage row holds for v4 and v5; the vessel, lens and sensor rows describe v4.
 
 | Component | Active implementation retained | Unresolved evidence |
 |---|---|---|

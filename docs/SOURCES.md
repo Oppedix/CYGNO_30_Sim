@@ -1,11 +1,14 @@
 # Source generation and decay policy
 
-The current internal identity is `cygno-copper-cathode-v4 / uniform-volume-v1`.
-Both modes share v4 construction; external has a
+The default internal identity is `cygno-optics-v5 / uniform-volume-v1`.
+Both modes share the same construction; external has a
 [separate environmental source contract](../external/docs/PHYSICS.md).
-Current `/detector/RadElement` families: `Cathode`, `GEMsPolyimide`, `GEMsCopper`,
+v5 `/detector/RadElement` families: `Cathode`, `GEMsPolyimide`, `GEMsCopper`,
+`RingSupports`, `RingStrips`, `Resistors`, `Vessel`, `LensBarrel`, `LensSilica`, `LensPMMA`,
+`LensPC`, `Windows`, `Sensors`, plus optional `Gas`.
+v4 families: `Cathode`, `GEMsPolyimide`, `GEMsCopper`,
 `RingSupports`, `RingStrips`, `Resistors`, `Vessel`, `Lens`, `Sensors`, plus optional `Gas` for C14/Rn222.
-The cathode is one solid copper slab; no cathode core/skin source exists in v4.
+The cathode is one solid copper slab; no cathode core/skin source exists in v4 or v5.
 The stable `GEMsPolyimide` identifier denotes the retained 50 µm PMMA core.
 
 `RadioactiveSourceSampler::Sample()` chooses a physical placement uniformly from
@@ -18,6 +21,12 @@ singleton. GEM copper skins remain independently selectable.
 - Rectangular shells/frames: subtract the clipped, displaced inner box bounds;
   peel non-overlapping axis slabs and select one proportional to volume. No
   inefficient thin-shell bounding-box rejection.
+
+v5 adds three cases. A lens family contains different elements, so the element is
+chosen in proportion to its volume, and the point is drawn in its bounding
+cylinder until it falls inside the lens. The barrel uses the same rejection. The
+vessel is a copper box that contains the gas, so points in the gas or in a port are
+rejected. All give uniform density in the material, checked by `optics_checks`.
 
 Points use Geant4's physical OBJECT rotation and translation. Current parts are
 direct World daughters. `SampleLocal()` asserts containment in debug builds;
@@ -36,6 +45,9 @@ scheduling can change source histories; archive seeds, build/data and metadata.
 
 ## Assays and normalization
 
+The [v5 matrix](../config/study/cygno-radioassay-v5.json) has 33 material contributions,
+12 of them without an activity until the analysis reads a
+[scenario file](STUDY_SOURCES.md#v5-activity-scenarios).
 The [v4 matrix](../config/study/cygno-radioassay-v4.json) has 22 material contributions by default. `--gas-bkg yes` appends two
 gas contributions using `GasVolume` placements and total sensitive-gas mass.
 See [gas provenance](GAS_BACKGROUNDS.md) for C14 conversion, Rn short-chain

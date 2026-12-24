@@ -13,7 +13,7 @@ The construction is in `src/geometry/DetectorConstruction.cc`.
 | Flag | What is built | Material | Dimensions | Source-sphere radius |
 |---|---|---|---|---|
 | `--shield water-tank` (**default** in external mode and in the supplied configs) | Water cylinder centred on the detector, axis along y, with a box-shaped air cavity cut out for the detector | `G4_WATER` | Diameter 9600 mm, height 10200 mm; cavity = detector envelope + 10 mm (below) | sqrt(4800² + 5100²) + 100 = **7103.57 mm**, all layouts that fit |
-| `--shield copper20` | Four nested closed copper box shells, 50 mm each | `G4_Cu` | Inner surface = same cavity as the water tank; 200 mm total at each flat face | outer copper corner + 100 mm (**4567.39 mm** for `cygno-11x7-v1`) |
+| `--shield copper20` | Four nested closed copper box shells, 50 mm each | `G4_Cu` | Inner surface = same cavity as the water tank; 200 mm total at each flat face | outer copper corner + 100 mm (**4672.48 mm** for `cygno-11x7-v1`; 4567.39 mm with v4) |
 | `--shield none` | Nothing: detector in air | — | — | same as `copper20` |
 
 How to run the copper shield: add `--shield copper20` to the external runner
@@ -47,7 +47,8 @@ radii above; `cygno-11x7-v1`):
 | Shield | R [mm] | S [cm²] | Incident rate [s⁻¹] | Live time of 10⁹ primaries |
 |---|---|---|---|---|
 | `water-tank` | 7103.57 | 6.341 × 10⁶ | 2.917 × 10⁶ | 342.8 s |
-| `copper20`, `none` | 4567.39 | 2.621 × 10⁶ | 1.206 × 10⁶ | 829.3 s |
+| `copper20`, `none` | 4672.48 | 2.744 × 10⁶ | 1.262 × 10⁶ | 792.4 s |
+| `copper20`, `none` with v4 | 4567.39 | 2.621 × 10⁶ | 1.206 × 10⁶ | 829.3 s |
 
 The analyzers always use the radius saved in the campaign, never a value typed
 by hand; see [external output](../external/docs/OUTPUT.md).
@@ -78,13 +79,15 @@ the constants (cavity half-sizes hx, hy, hz in mm):
 
 | Layout | Cavity half-size (hx, hy, hz) [mm] | Above and below (5100 − hy) | Sides on the mid-plane, ±x (4800 − hx) | Front and back, ±z (4800 − hz) | Minimum, at the four vertical cavity edges (4800 − sqrt(hx² + hz²)) |
 |---|---|---|---|---|---|
-| `cygno-11x7-v1` | (2790, 2832, 1150.71) | 2268 mm | 2010 mm | 3649.29 mm | 1782.0 mm |
-| `cygno-5x5x3-v1` | (1278, 2028, 3436.13) | 3072 mm | 3522 mm | 1363.87 mm | 1133.9 mm |
-| `legacy-25x3` | (6318, 1224, 1150.71) | does not fit: sqrt(hx² + hz²) = 6421.9 mm > 4800 mm | | | |
+| `cygno-11x7-v1`, **v5** | (2790, 2832, 1465.66) | 2268 mm | 2010 mm | 3334.34 mm | 1648.5 mm |
+| `cygno-11x7-v1`, v4 | (2790, 2832, 1150.71) | 2268 mm | 2010 mm | 3649.29 mm | 1782.0 mm |
+| `cygno-5x5x3-v1`, v4 only | (1278, 2028, 3436.13) | 3072 mm | 3522 mm | 1363.87 mm | 1133.9 mm |
+| `legacy-25x3`, v4 | (6318, 1224, 1150.71) | does not fit: sqrt(hx² + hz²) = 6421.9 mm > 4800 mm | | | |
 
 For the reference layout `cygno-11x7-v1` this is about 2.27 m of water above and
-below the vessel, 2.0 m at the sides, 3.65 m in front of and behind the cavity
-centre, and a minimum of about 1.78 m at the vertical edges, because the tank is
+below the vessel, 2.0 m at the sides, 3.33 m in front of and behind the cavity,
+and a minimum of about 1.65 m at the vertical edges. The v5 lenses make the cavity
+longer than in v4. The minimum is at the edges because the tank is
 round and the cavity is a box. `legacy-25x3` can only use `copper20` or `none`.
 
 The tank is one World daughter named `WaterTank` (a `G4Tubs` minus the cavity
@@ -102,9 +105,10 @@ additional detector material.
 
 | Layout | Inner cavity half-size [mm] | Outer shield half-size [mm] |
 |---|---|---|
-| legacy-25x3 | (6318,1224,1150.710) | (6518,1424,1350.710) |
-| cygno-5x5x3-v1 | (1278,2028,3436.130) | (1478,2228,3636.130) |
-| cygno-11x7-v1 | (2790,2832,1150.710) | (2990,3032,1350.710) |
+| legacy-25x3 (v4) | (6318,1224,1150.710) | (6518,1424,1350.710) |
+| cygno-11x7-v1, v5 | (2790,2832,1465.660) | (2990,3032,1665.660) |
+| cygno-5x5x3-v1 (v4) | (1278,2028,3436.130) | (1478,2228,3636.130) |
+| cygno-11x7-v1 (v4) | (2790,2832,1150.710) | (2990,3032,1350.710) |
 
 Its source radius, norm(outer half-size) + 100 mm, is also used for `none`, so
 the unshielded control sees the same incoming flux on the same sphere.

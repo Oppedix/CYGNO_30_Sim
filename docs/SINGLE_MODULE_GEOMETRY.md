@@ -1,11 +1,89 @@
-# Shared v4 detector geometry and materials
+# Shared detector geometry and materials
 
-The single current detector model is **`cygno-copper-cathode-v4`**, default in
-both internal and external modes. The shared builder is
+The default detector model in both internal and external modes is
+**`cygno-optics-v5`**. It keeps the v4 module interior unchanged (cathode, GEMs,
+field cage, resistors, gas volumes and copy numbers) and replaces the cameras,
+windows and vessel; see [v5 optics](#v5-optics-windows-and-vessel).
+**`cygno-copper-cathode-v4`** stays selectable with `--model`. The sections after
+the v5 one describe v4, and everything in them about the module interior also
+holds for v5. The shared builder is
 `src/geometry/DetectorConstruction.cc`; millimetre dimensions and placement
 formulas are in `common/DetectorGeometry.hh`. Source mode changes physics and
 primary generation, never detector materials or geometry. External places this same
 detector in a water tank (default) or a 20 cm copper box. No internal source jobs enter external GPS.
+
+## v5 optics, windows and vessel
+
+Lens and barrel dimensions are in `common/LensPrescription.hh`, the other
+dimensions in `OpticsDimensions` of `common/DetectorGeometry.hh`. Z is measured
+from the cathode centre; the −Z side mirrors the +Z side.
+
+Each side of a module has **four cameras**, at X=±125, Y=±200 mm: 8 per module,
+616 for `cygno-11x7-v1`. The light from the last GEM (outer face at
+Z=504.21 mm) crosses the gas, a gas-filled port in the copper wall and an acrylic
+window, and then enters the lens.
+
+| Volume | Material; density g/cm³ | Shape/dimensions mm | Z mm | Pieces, 11×7 | kg/piece; kg, 11×7 |
+|---|---|---|---|---:|---:|
+| Vessel | G4_Cu; 8.96 | box, outer 5560 × 5644 × 2188.42, wall 5, with 616 ports | wall 1089.21–1094.21 | 1 | 4734.361 |
+| Port | CYGNO_gas | cylinder Ø110 × 5, through the wall | 1089.21–1094.21 | 616 | not a source |
+| Windows | PMMA; 1.19 | disk Ø120 × 10, on the outer face of the wall | 1094.21–1104.21 | 616 | 0.134586; 82.905 |
+| LensSilica (L1, L2, L8, L9) | LensFusedSilica; 2.20 | 4 elements per lens | see below | 2464 | 0.94079 per lens; 579.523 |
+| LensPMMA (L3, L5, L6, L10, L12) | PMMA; 1.19 | 5 elements per lens | see below | 3080 | 0.38241 per lens; 235.564 |
+| LensPC (L4, L7, L11) | G4_POLYCARBONATE; 1.20 | 3 elements per lens | see below | 1848 | 0.38173 per lens; 235.146 |
+| LensBarrel | G4_Cu; 8.96 | polycone, 10 sections, outer Ø105 | 1106.31–1451.31 | 616 | 9.0066; 5548.048 |
+| Sensors | G4_Si; 2.33 | box 10.6 × 18.8 × 1 | front face 1454.66 | 616 | 0.000464; 0.286 |
+
+The rest of the vessel interior is `CYGNO_gas` and is not sensitive. Outside the
+vessel there is air, including the thin wedge between the flat window and the
+convex front of L1 (zero on the axis, about 5.5 mm at 40 mm from it). The World is
+14000 × 6644 × 3911.32 mm. The module has 257 placements, and the whole
+`cygno-11x7-v1` detector 19,792 including World and vessel.
+v5 accepts the single-plane layouts only: `cygno-5x5x3-v1` is rejected, because the
+cameras of the inner planes would have no room.
+
+The 12-element lens is the Lobre low-radioactivity design. Z starts at the L1
+front vertex (1104.21 mm). A positive radius has its centre towards the sensor.
+
+| Element | Material | Z | Thickness | Front radius | Back radius | Ø | Mass g |
+|---|---|---:|---:|---:|---:|---:|---:|
+| L1 | silica | 0.00 | 23.0 | 149.093 | 46.568 | 95.0 | 474.1 |
+| L2 | silica | 44.60 | 6.7145 | −102.276 | 78.178 | 95.0 | 264.3 |
+| L3 | PMMA | 91.60 | 25.0 | 221.3 | −173.6 | 95.0 | 161.4 |
+| L4 | polycarbonate | 159.00 | 25.0 | 88.1 | 56.6 | 95.0 | 239.4 |
+| L5 | PMMA | 192.20 | 25.0 | 94.1 | −202.4 | 95.0 | 134.2 |
+| L6 | PMMA | 237.50 | 21.6 | 70.5 | −79.1 | 75.0 | 61.6 |
+| L7 | polycarbonate | 260.60 | 12.0 | −78.1 | 83.3 | 75.0 | 111.7 |
+| L8 | silica | 273.70 | 12.03 | 84.23 | −587.319 | 75.0 | 69.1 |
+| L9 | silica | 287.30 | 22.4166 | 58.282 | −163.032 | 75.0 | 133.3 |
+| L10 | PMMA | 310.70 | 12.3 | 34.3 | flat | 50.0 | 16.9 |
+| L11 | polycarbonate | 326.40 | 4.2 | −125.3 | 19.6 | 52.0 | 30.7 |
+| L12 | PMMA | 333.80 | 10.8 | 24.7 | 91.3 | 31.8 | 8.2 |
+
+**Where the shapes come from.** L1, L2, L8 and L9 come from Lobre manufacturing
+drawings. The eight plastic elements were read from the layout and the mechanical
+section in Lobre report P22-003 (15/10/2025). The same reading applied to the
+four silica elements gives their radii within about 3% and their drawing masses
+within 1%, and the 12 elements together have a paraxial focal length of 24.7 mm
+(nominal 25 mm).
+
+**Barrel: the material is our assumption.** Its shape is a simplified copy of the
+mechanical section (Fig. 3 of the same report). Lobre does not state the material.
+We assume electroformed copper with the vessel activities. The purest aluminium
+in [arXiv:1105.3591](https://arxiv.org/abs/1105.3591) Table 3 (1.4 mBq/kg Th228,
+0.27 mBq/kg Ra226) would give about 3.8 mBq of Th228 per barrel, more than all
+the lens elements with measured activities (0.81 mBq).
+
+**Not simulated:** the camera electronics, the L12 flange, the small retaining
+rings and the aperture stop. The gas between the last GEM and the wall is
+simulated as material but not as a radioactive source: C14 electrons emitted there
+cannot cross the GEM stack.
+
+Lens volumes and masses are exact formulas, not Geant4 estimates. `optics_checks`
+compares them with Geant4 and also checks overlaps, counts, the light path from
+the GEM to every lens, and source sampling. To draw the lenses, keep
+`/vis/viewer/set/lineSegmentsPerCircle` at 24 or 36: Geant4 fails to draw them at
+40, 48, 60 or 72. This affects pictures only, not transport.
 
 ## Solid copper cathode and Acrylic-core GEMs
 
@@ -24,7 +102,7 @@ is 504.210 mm. Non-sensitive He/CF4 fills the four transfer gaps. Sensitive
 drift boxes are 500 × 800 × 500 mm, centred at local Z = ±250.030 mm.
 Cathode, gas and first foil meet without overlap or extra copper.
 
-## Constructed dimensions, material, mass and placements
+## Constructed dimensions, material, mass and placements (v4)
 
 The following masses use actual dimensions/densities; Boolean frame/vessel
 masses are constructed `GetMass()` estimates, with export as authoritative.
@@ -79,7 +157,7 @@ support2 + strip50 + resistor52 + lens4 + sensor4 + drift2. Including the shared
 vessel and World gives **10,551** placements for 77 modules or **10,277** for
 75 modules. Gas copies are `side*moduleCount+moduleID`.
 
-## Retained cage, optics and enclosure
+## Retained cage, optics and enclosure (v4)
 
 Each drift side has 25 copper bands of length 10 mm, separated by 24 clear
 10 mm gaps with 5 mm endpoint half-gaps: 50% longitudinal copper fill.

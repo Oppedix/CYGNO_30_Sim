@@ -93,8 +93,8 @@ entry guide; use the corresponding name for any other campaign:
 ```bash
 # Directory: campaign parent on the Linux simulation machine.
 cd "$CYGNO_RUNS"
-tar -czf external-v4-gamma-water-production-NEW.tar.gz external-v4-gamma-water-production-NEW
-sha256sum external-v4-gamma-water-production-NEW.tar.gz > external-v4-gamma-water-production-NEW.tar.gz.sha256
+tar -czf external-v5-gamma-water-production-NEW.tar.gz external-v5-gamma-water-production-NEW
+sha256sum external-v5-gamma-water-production-NEW.tar.gz > external-v5-gamma-water-production-NEW.tar.gz.sha256
 ```
 
 Copy both files through your existing transfer method. At the destination:
@@ -102,9 +102,9 @@ Copy both files through your existing transfer method. At the destination:
 ```bash
 # Directory: transfer destination on the Linux analysis worker; set its CYGNO_RUNS first.
 cd "$CYGNO_RUNS"
-sha256sum -c external-v4-gamma-water-production-NEW.tar.gz.sha256
+sha256sum -c external-v5-gamma-water-production-NEW.tar.gz.sha256
 # Continue only after checksum verification succeeds and if the destination is absent.
-tar -xzf external-v4-gamma-water-production-NEW.tar.gz
+tar -xzf external-v5-gamma-water-production-NEW.tar.gz
 ```
 
 On macOS, use `shasum -a 256` to create a checksum and `shasum -a 256 -c` to

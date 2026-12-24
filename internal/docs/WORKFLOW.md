@@ -13,7 +13,9 @@ the saved scenario. See [gas science and commands](../../docs/GAS_BACKGROUNDS.md
 
 ## Cluster entry point
 
-The current v4 default has a **5 mm electroformed-copper vessel** with the EFCu
+The default is v5: the same **5 mm electroformed-copper vessel** wall with gas-filled
+ports, and lens activities chosen at analysis time with `--scenario`
+([sources](STUDY_SOURCES.md#v5-activity-scenarios)). v4, still selectable, has a **5 mm electroformed-copper vessel** with the EFCu
 assay, and lens normalization using **1 kg per physical piece**. Rebuild and use
 fresh internal and external output directories for the vessel transport change.
 Keep stored matrices, fingerprints and checksums intact.
@@ -44,8 +46,8 @@ cmake -S . -B "$CYGNO_BUILD" -DCMAKE_BUILD_TYPE=Release \
   -DWITH_GEANT4_UIVIS=OFF -DCYGNO_BUILD_ANALYSIS=OFF -DBUILD_TESTING=OFF \
   -DGeant4_DIR="$Geant4_DIR"
 cmake --build "$CYGNO_BUILD" --target rdecay01 geometry_quantities --parallel
-export CYGNO_CAMPAIGN=internal-v4-cu-vessel-lens1kg-20261204-smoke-NEW
-export CYGNO_CONFIG="$CYGNO_SRC/internal/config/study/cygno-11x7-v4.json"
+export CYGNO_CAMPAIGN=internal-v5-smoke-NEW
+export CYGNO_CONFIG="$CYGNO_SRC/internal/config/study/cygno-11x7-v5.json"
 export CYGNO_PRIMARIES=2
 export CYGNO_JOBS=1
 export CYGNO_OUTPUT_MODE=compact
@@ -58,7 +60,7 @@ After qualification, production in a fresh campaign:
 ```bash
 # Directory: $CYGNO_SRC, same allocation/environment; one CPU for CYGNO_JOBS=1.
 cd "$CYGNO_SRC"
-export CYGNO_CAMPAIGN=internal-v4-cu-vessel-lens1kg-20261204-production-NEW
+export CYGNO_CAMPAIGN=internal-v5-production-NEW
 export CYGNO_PRIMARIES=10000000
 bash internal/cluster/run.sh --mode production --archive
 ```
@@ -72,14 +74,14 @@ two owners of the same campaign directory.
 | Wrapper variable | Required/default |
 |---|---|
 | `CYGNO_SRC`, `CYGNO_BUILD`, `CYGNO_RUNS`, `CYGNO_CAMPAIGN`, `CYGNO_PRIMARIES` | Required; repository root, shared build, campaign parent, unique name, count per contribution |
-| `CYGNO_CONFIG` | Defaults to `internal/config/study/cygno-11x7-v4.json`; v4 selects 22 material contributions, or 24 with `--gas-bkg yes` |
+| `CYGNO_CONFIG` | Defaults to `internal/config/study/cygno-11x7-v5.json`: 33 material contributions, or 35 with `--gas-bkg yes` |
 | `CYGNO_JOBS` | Positive concurrency limit; default 1 |
 | `CYGNO_OUTPUT_MODE` | Default compact |
 | `CYGNO_PYTHON` | Default python3, version ≥3.10 |
 | `G4LAB` | If set, wrapper sources `$G4LAB/activate.sh` again; only use for that actual private workspace |
 
 Additional arguments pass directly to `study/simulate.py`, including `--archive`,
-`--retry-failed` or `--only Lens_K40 Sensors_K40`. A subset remains partial and
+`--retry-failed` or `--only LensSilica_K40 Sensors_K40`. A subset remains partial and
 exits 2. Use ordinary workflow variables for data paths; do not repurpose `HOME`
 or `TMPDIR` (`TMPDIR` retains its normal temporary-extraction meaning).
 
@@ -95,7 +97,7 @@ cd "$CYGNO_SRC"
 python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v4.json \
   --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-v4-parity-NEW" \
   --primaries 1000 --output-mode both --jobs 1
-# Stage B checks raw/compact parity from the same transport.
+# Stage B checks raw/compact parity from the same transport (v4; the Python analysis refuses v5).
 python internal/study/analyze.py --input "$CYGNO_RUNS/internal-v4-parity-NEW" \
   --output "$CYGNO_ANALYSIS_RUNS/internal-v4-parity-analysis-NEW"
 ```
@@ -131,7 +133,7 @@ campaign, retaining the unpacked data. To package separately:
 ```bash
 # Directory: $CYGNO_SRC; production campaign completed successfully.
 cd "$CYGNO_SRC"
-python3 -m study.archive --input "$CYGNO_RUNS/internal-v4-production-NEW"
+python3 -m study.archive --input "$CYGNO_RUNS/internal-v5-production-NEW"
 ```
 
 Archives contain selected data files, every attempt's logs/receipts/macros,

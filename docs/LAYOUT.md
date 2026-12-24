@@ -1,8 +1,13 @@
 # Detector layout profiles
 
 All profiles share module dimensions; internal sources use `uniform-volume-v1`.
-Both modes use `cygno-copper-cathode-v4` by default. The current planar internal
-configuration is `config/study/cygno-11x7-v4.json`; external uses the identical
+Both modes use `cygno-optics-v5` by default, with `config/study/cygno-11x7-v5.json`
+for internal runs. **v5 accepts only the single-plane layouts** `cygno-11x7-v1` and
+`legacy-25x3`; its placements, World and vessel are in
+[v5 optics](SINGLE_MODULE_GEOMETRY.md#v5-optics-windows-and-vessel). Module
+centres and gas copy numbers are the same in v4 and v5. The placement counts and
+the vessel and World sizes in this page are those of v4, which uses
+`config/study/cygno-11x7-v4.json`; external uses the identical
 copper-only cathode and Acrylic-core GEMs with its own source policy.
 Layout identity is separate from detector construction and source policy. Select it before
 initialization:
@@ -10,11 +15,11 @@ initialization:
 ```sh
 # Directory: shared build; run.mac is an operator-supplied diagnostic macro here.
 cd "$CYGNO_BUILD"
-./rdecay01 "$CYGNO_BUILD/run.mac" 1 --layout cygno-11x7-v1 --model cygno-copper-cathode-v4
+./rdecay01 "$CYGNO_BUILD/run.mac" 1 --layout cygno-11x7-v1 --model cygno-optics-v5
 ```
 
-`legacy-25x3` and `cygno-5x5x3-v1` remain supported; the application's omitted
-layout option still selects 5×5×3. These names describe placement layouts, not
+Without `--layout` the application uses `cygno-11x7-v1` for v5, and still
+`cygno-5x5x3-v1` for the older models. These names describe placement layouts, not
 permission to reuse old detector/source results. Metadata checks require the
 new model/policy and exact geometry hash. Unknown/duplicate options fail closed.
 

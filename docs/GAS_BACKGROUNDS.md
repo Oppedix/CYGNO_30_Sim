@@ -1,7 +1,10 @@
 # Optional internal gas backgrounds
 
-`--gas-bkg yes` adds `Gas_C14` and `Gas_Rn222` to the current v4 internal
-campaign. Default `--gas-bkg no` uses the combined 22 material contributions,
+`--gas-bkg yes` adds `Gas_C14` and `Gas_Rn222` to a v5 or v4 internal
+campaign. With v5 the matrix is `cygno-radioassay-v5-gas-v1`: 35 contributions and
+eleven reporting categories. The gas activities, mass and volumes below are the same
+for both. In v5 the gas outside the drift volumes is not a source. The counts below
+are those of v4. Default `--gas-bkg no` uses the combined 22 material contributions,
 their seeds, macros, source activities, normalization and reporting categories.
 The enabled matrix is `cygno-radioassay-v4-gas-v1`: 24 contributions, ten physical
 source families, nine reporting categories. The detector model remains
@@ -133,12 +136,12 @@ Start at the repository root with the common build/environment from
 
 ```bash
 # Default 22-source combined-assay campaign; omitting --gas-bkg is identical.
-python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v4.json \
+python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v5.json \
   --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-materials-NEW" \
   --mode smoke --primaries 2 --output-mode compact --gas-bkg no
 
 # 24-source campaign with both gas contributions.
-python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v4.json \
+python3 internal/study/simulate.py --config internal/config/study/cygno-11x7-v5.json \
   --build "$CYGNO_BUILD" --output "$CYGNO_RUNS/internal-gas-NEW" \
   --mode smoke --primaries 2 --output-mode compact --gas-bkg yes
 
