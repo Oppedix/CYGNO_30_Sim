@@ -1,0 +1,12 @@
+# Interactive Qt view, opened by visuals/view.sh. The vessel is a wireframe, so the modules are visible.
+# Tick or untick volumes in the scene tree on the left; drag to rotate, scroll to zoom.
+/vis/open TSG_QT_ZB 1200x900
+/vis/viewer/set/autoRefresh false
+/vis/drawVolume
+/control/execute macros/style.mac
+/vis/geometry/set/forceWireframe Vessel 0 true
+/vis/viewer/set/upVector 0 1 0
+/vis/viewer/set/viewpointVector -0.75 0.45 1
+# To draw events, also run: /vis/scene/add/trajectories smooth
+/vis/viewer/set/autoRefresh true
+/vis/viewer/flush

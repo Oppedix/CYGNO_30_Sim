@@ -42,6 +42,9 @@ target_include_directories(layout_profiles PRIVATE "${PROJECT_SOURCE_DIR}")
 add_test(NAME layout_profiles COMMAND layout_profiles)
 add_test(NAME uniform_volume COMMAND uniform_volume)
 add_test(NAME chain_boundaries COMMAND chain_boundaries)
+# Pictures of the constructed geometry, driven by visuals/make_visuals.py.
+add_executable(render_geometry ../visuals/render_geometry.cc)
+target_link_libraries(render_geometry PRIVATE cygno_sim)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME simulation_python COMMAND ${Python3_EXECUTABLE} -m unittest discover
   -s tests -p test_simulation.py -v)

@@ -1,0 +1,7 @@
+# Parts inside the closed vessel: hiding them makes outside views much faster.
+/vis/geometry/set/visibility Cathode 0 false
+/vis/geometry/set/visibility GEMsCopper 0 false
+/vis/geometry/set/visibility GEMsPolyimide 0 false
+/vis/geometry/set/visibility RingSupport 0 false
+/vis/geometry/set/visibility RingStrip 0 false
+/vis/geometry/set/visibility Resistor 0 false
