@@ -1,5 +1,7 @@
 # Shared detector geometry and materials
 
+Pictures: [detector](../visuals/detector.md), [lens](../visuals/lens.md), [materials](../visuals/materials.md).
+
 The default detector model in both internal and external modes is
 **`cygno-optics-v5`**. It keeps the v4 module interior unchanged (cathode, GEMs,
 field cage, resistors, gas volumes and copy numbers) and replaces the cameras,

@@ -3,6 +3,8 @@
 One shared Geant4 application serves two independent background workflows.
 Build it once; choose the workflow at run time.
 
+**[See the detector in pictures](visuals/README.md)**: vessel, modules, lens, water tank and materials.
+
 > **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**
 
 | Area | Responsibility | Start here |

@@ -1,5 +1,7 @@
 # External — LNGS hall gammas inside a water tank
 
+Pictures: [the water tank and one simulated run](../visuals/external.md).
+
 An independent workflow using the [common Geant4 build](../README.md), geometry
 and materials. It simulates radiation arriving **from the hall** (gammas, and
 optionally neutrons) instead of the detector's own radioactivity. By default
