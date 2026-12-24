@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 from study import runtime as rt, simulate
 from study.source_matrix import (read_matrix, validate_matrix, validate_matrix_model, read_quantities,
-                                 with_gas_backgrounds, SCENARIO_COMPONENTS, LENS_ACTIVITIES, PMMA_ACTIVITIES)
+                                 with_gas_backgrounds, SCENARIO_COMPONENTS, COPPER_ASSUMPTION, LENS_ACTIVITIES, PMMA_ACTIVITIES)
 
 MODEL = 'cygno-optics-v5'
 STUDY = rt.REPO/'config/study'
@@ -79,6 +79,9 @@ class V5SpecificationTests(unittest.TestCase):
             self.assertIn('| '+row['component']+' |',doc)
         self.assertIn('**33 material',doc)
         self.assertIn('**35 contributions**',doc)
+        self.assertEqual(read_matrix(STUDY/'cygno-radioassay-v5.json')['provenance']['copper_assumption'],COPPER_ASSUMPTION)
+        for name in ('README.md','internal/README.md','docs/STUDY_SOURCES.md','docs/KNOWN_ISSUES.md'):
+            self.assertIn(COPPER_ASSUMPTION,(rt.REPO/name).read_text(),name)
 
 
 @unittest.skipUnless(os.environ.get('CYGNO_ACRYLIC_BUILD'),'Set CYGNO_ACRYLIC_BUILD for constructed geometry')

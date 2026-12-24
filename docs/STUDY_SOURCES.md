@@ -50,6 +50,12 @@ Activities are source-head values. `<` means an upper limit used numerically as
 the nominal activity, not a measurement. Missing K sources are omitted. Transport
 materials describe the existing Geant4 solids, not proven manufacturing choices.
 
+> **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**
+
+In v5 this assumption covers a lot of copper: the vessel is about 4734 kg and the
+barrels about 5548 kg, so about **10.3 t of electroformed copper**. Cathodes, GEM
+skins and strips add about 65 kg.
+
 | Component | Transport material | Assay reference | U238 | Th232 | K40 | Units | Status and source |
 |---|---|---|---:|---:|---:|---|---|
 | GEMsPolyimide | PMMA, C5H8O2 | SNO acrylic | <1.364e-5 | <4.466e-6 | omitted | Bq/kg | U/Th 95% CL per Table 3 caption; imported SNO NAA [19]. K unreported: agreed optimistic K40=0 assumption, not measured zero. [Leonard Table 3 row 38][sno] |

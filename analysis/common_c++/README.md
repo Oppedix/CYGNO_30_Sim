@@ -119,7 +119,8 @@ source; a missing, extra or already fixed contribution is an error. Run the same
 campaign again with `optimistic.json` and another output directory to compare: only
 the 12 scales change. The scenario name is written in the captions, `summary.txt`,
 `normalization-scenario.json` and `provenance/NormalizationScenario`, and the file is
-copied to `scenario.json` and into `provenance/`. For v4 and older models, and for
+copied to `scenario.json` and into `provenance/`. `summary.txt` also states the
+electroformed-copper assumption, read from the matrix. For v4 and older models, and for
 external campaigns, `--scenario` is refused. Values and sources are in
 [STUDY_SOURCES](../../docs/STUDY_SOURCES.md#v5-activity-scenarios).
 

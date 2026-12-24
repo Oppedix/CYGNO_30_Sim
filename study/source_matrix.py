@@ -166,6 +166,9 @@ V4_LAYERS = HISTORICAL_LAYERS | {
 V5_LAYERS = V4_LAYERS | {
     'scope': 'Enlarged windowed copper vessel and Lobre lenses: v4 campaigns cannot be relabelled as v5',
 }
+COPPER_ASSUMPTION = ('Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) '
+    'are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; '
+    'this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.')
 OPTICS_PROVENANCE = {
     'geometry': 'common/LensPrescription.hh; Lobre 12-element low-radioactivity lens, report P22-003 (15/10/2025)',
     'silica': 'L1, L2, L8, L9 from Lobre manufacturing drawings; SiO2, 2.20 g/cm3',
@@ -305,6 +308,7 @@ def validate_matrix(matrix, *, historical=False):
         require(provenance.get('gem_core') == GEM_PROVENANCE, 'Missing/changed SNO acrylic provenance')
     if v5:
         require(provenance.get('optics') == OPTICS_PROVENANCE, 'Missing/changed optics provenance')
+        require(provenance.get('copper_assumption') == COPPER_ASSUMPTION, 'Missing/changed copper assumption')
         require(provenance.get('v5_layers') == V5_LAYERS, 'Missing/changed v5 layer provenance')
     if v4:
         require(provenance.get('lens') == LENS_PROVENANCE, 'Missing/changed per-lens provenance')

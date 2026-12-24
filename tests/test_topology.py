@@ -430,7 +430,9 @@ int main() {
                 self.assertEqual((saved['scenario_id'],saved['simulation_matrix_id'],saved['detector_model']),
                                  (name,'cygno-radioassay-v5'+('-gas-v1' if gas else ''),'cygno-optics-v5'))
                 self.assertEqual((output/'scenario.json').read_bytes(),path.read_bytes())
-                self.assertIn('Normalization scenario: '+name+'\n',(output/'summary.txt').read_text())
+                summary=(output/'summary.txt').read_text()
+                self.assertIn('Normalization scenario: '+name+'\n',summary)
+                self.assertIn(rt.read(campaign/'matrix.json')['provenance']['copper_assumption']+'\n',summary)
                 with uproot.open(output/'analysis.root') as f:
                     self.assertEqual(f['provenance/NormalizationScenario'].member('fTitle'),name)
                     self.assertEqual(str(f['provenance/scenario.json']),path.read_text())

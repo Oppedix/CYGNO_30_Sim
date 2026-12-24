@@ -239,7 +239,8 @@
       "scope": "Enlarged windowed copper vessel and Lobre lenses: v4 campaigns cannot be relabelled as v5",
       "core_assay_source": "Leonard-0709.4524v2-table3-row38-SNO-acrylic",
       "core_K40": "optimistic unmeasured zero assumption; omitted contribution"
-    }
+    },
+    "copper_assumption": "Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included."
   },
   "seconds_per_year": 31536000,
   "thesis_rounded_seconds_per_year": 31500000,

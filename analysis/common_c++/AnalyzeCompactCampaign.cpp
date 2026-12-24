@@ -556,6 +556,7 @@ struct ReportIdentity {
     std::string scenarioId, model; // Empty scenario: no radioassay normalization scenario (external).
     std::string matrixId; // Differs from scenarioId only in v5, where a scenario file adds activities.
     std::string scenarioText; // Exact v5 scenario file, copied into the output; empty otherwise.
+    std::string copperAssumption; // v5 matrix provenance, stated in the summary; empty otherwise.
     std::vector<std::string> provenanceFiles;
 };
 
@@ -634,7 +635,8 @@ int writeReport(const ReportIdentity& report, const std::vector<Contribution>& r
             copy << report.scenarioText;
             copy.close();
             require(bool(copy), "Scenario copy failure");
-            summary << "Source matrix: " << report.matrixId << "; scenario file copied to scenario.json\n";
+            summary << "Source matrix: " << report.matrixId << "; scenario file copied to scenario.json\n"
+                    << report.copperAssumption << "\n";
         }
     }
     summary << "Detector model: " << model << "\n\n";
@@ -944,7 +946,7 @@ int analyzeExternal(const fs::path& campaignPath, const fs::path& outputPath, co
                         scaleText.str(),
                         {title + ": no fiducial cut", title + ": 20 mm fiducial cut",
                          title + ": 20 mm fiducial + single-volume", title + ": 20 mm fiducial + single-volume + prompt multi-site veto"},
-                        "", model, "", "", provenance},
+                        "", model, "", "", "", provenance},
                        results, parameters, topologyCaption);
 }
 
@@ -1077,10 +1079,12 @@ int main(int argc, char** argv) try {
             "Expected all canonical matrix contributions and job records");
 
     // A scenario supplies exactly the activities the matrix leaves open, never a fixed one.
-    std::string scenarioId = matrixId, scenarioText;
+    std::string scenarioId = matrixId, scenarioText, copperAssumption;
     std::map<std::string, double> scenarioActivities;
     if (v5) {
         scenarioText = readText(scenarioPath);
+        copperAssumption = matrix["provenance"]["copper_assumption"].val();
+        require(!copperAssumption.empty(), "v5 matrix lacks its copper assumption");
         const auto document = readJson(scenarioPath);
         const auto& scenario = document->rootnode();
         scenarioId = scenario["scenario_id"].val();
@@ -1321,7 +1325,7 @@ int main(int argc, char** argv) try {
                         "Scale = activity * quantity * 60 * 60 * 24 * 365 / actual generated primaries",
                         {"Internal radioactivity: no fiducial cut", "Internal radioactivity: 20 mm fiducial cut",
                          "20 mm fiducial + single-volume", "20 mm fiducial + single-volume + prompt multi-site veto"},
-                        scenarioId, model, matrixId, scenarioText, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
+                        scenarioId, model, matrixId, scenarioText, copperAssumption, {"campaign.json", "config.json", "matrix.json", "geometry.json", "quantities.tsv"}},
                        results, parameters, topologyCaption.str());
     return 0;
 } catch (const std::exception& error) {

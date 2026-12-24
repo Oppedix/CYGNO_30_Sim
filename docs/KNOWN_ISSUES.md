@@ -5,6 +5,8 @@ contributions (35 with optional gas). `cygno-copper-cathode-v4` (22, or 24 with 
 stays selectable. A new model needs a rebuilt application and fresh internal and
 external campaigns.
 
+> **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**
+
 ## v5 optics
 
 - **Barrel material.** Lobre does not state it. Electroformed copper with the

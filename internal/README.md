@@ -8,6 +8,8 @@ with `--scenario`; the Python analysis refuses v5. See
 [analysis](../docs/ANALYSIS.md) and [scenarios](../docs/STUDY_SOURCES.md#v5-activity-scenarios).
 Only the single-plane layouts are possible.
 
+> **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**
+
 **v4** stays selectable with `cygno-11x7-v4.json`. It uses a solid EFCu cathode, Acrylic-core GEMs and
 **22 material contributions** in `cygno-radioassay-v4.json`.
 `--gas-bkg yes` adds **C14 and Rn222** (24 contributions;
