@@ -94,6 +94,13 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   std::vector<G4String> GetLensList() {return fListLens;}
   std::vector<G4String> GetSensorsList() {return fListSensors;}
   std::vector<G4String> GetGasList() {return fListDetector;}
+  // v5 only: LensSilica, LensPMMA, LensPC, LensBarrel and Windows.
+  const std::map<G4String,std::vector<G4String>>& GetOpticsLists() const {return fOpticsLists;}
+  // Every non-empty material source; the optional gas source is GetGasList().
+  std::map<G4String,std::vector<G4String>> GetSourceLists() const;
+  // Material of this logical volume only (daughters excluded), analytic for lens parts and the v5 vessel.
+  G4double GetSourceVolume(const G4LogicalVolume* logical) const;
+  G4double GetSourceMass(G4LogicalVolume* logical) const;
 
   // G4LogicalVolume stores its sensitive detector separately for each worker.
   SensitiveDetector* GetSensitiveDetector();
@@ -103,6 +110,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   private:
   struct Materials {
     G4Material *air, *copper, *glass, *pmma, *fusedSilica, *silicon, *gas, *polyimide;
+    G4Material *lensSilica = nullptr, *polycarbonate = nullptr; // v5 only
   };
   Materials DefineMaterials();
   G4VPhysicalVolume* BuildWorld();
@@ -113,17 +121,25 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   void BuildShielding();
   void BuildWaterTank();
   void BuildOptics();
+  void BuildOpticsVessel();
+  void BuildLobreOptics();
+  void PlaceAtCameras(G4LogicalVolume* logical, const G4String& name, G4double z,
+                      std::vector<G4String>& placements, G4LogicalVolume* mother);
   void BuildSensitiveGasVolumes();
   G4VPhysicalVolume* PlaceInModule(const cygno::geometry::ModulePlacement& module,
       G4LogicalVolume* logical, const G4ThreeVector& localOffset,
       const G4String& namePrefix, G4int localCopy,
-      std::vector<G4String>& sourceNames);
+      std::vector<G4String>& sourceNames, G4LogicalVolume* mother = nullptr,
+      G4RotationMatrix* rotation = nullptr);
 
   Materials fMaterials{};
   const cygno::geometry::LayoutProfile fLayoutProfile;
   std::vector<cygno::geometry::ModulePlacement> fModuleLayout;
   G4LogicalVolume* fWorldLogical = nullptr;
+  G4LogicalVolume* fInteriorLogical = nullptr; // mother of cathodes, GEMs, cages and drift gas
   std::map<G4String, G4double> fMassMap;
+  std::map<const G4LogicalVolume*, G4double> fExactVolumes;
+  std::map<G4String, std::vector<G4String>> fOpticsLists;
   
   G4double fWorldSize_x;
   G4double fWorldSize_y;

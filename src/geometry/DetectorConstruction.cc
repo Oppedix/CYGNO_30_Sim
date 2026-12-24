@@ -31,6 +31,9 @@
 #include "G4LogicalVolume.hh"
 #include "G4Material.hh"
 #include "G4NistManager.hh"
+#include "G4IntersectionSolid.hh"
+#include "G4Orb.hh"
+#include "G4Polycone.hh"
 #include "G4PVPlacement.hh"
 #include "G4SDManager.hh"
 #include "G4SubtractionSolid.hh"
@@ -41,7 +44,9 @@
 
 #include "common/SimulationMode.hh"
 #include "common/ExternalGeometry.hh"
+#include "common/LensPrescription.hh"
 namespace geo = cygno::geometry;
+namespace lens = cygno::lens;
 namespace {
 const auto& d = geo::module; // Shared values are mm; convert explicitly at Geant4 calls.
 G4ThreeVector InGeant4Units(const geo::Point& point) {
@@ -52,10 +57,25 @@ G4VisAttributes* SolidColour(const G4Colour& colour) {
   attributes->SetForceSolid(true);
   return attributes;
 }
+// Bounding cylinder centred at the local origin, cut by one sphere per curved face.
+G4VSolid* LensSolid(const lens::Element& e, double centre) {
+  const G4String name=G4String("Lens")+e.id;
+  G4VSolid* solid=new G4Tubs(name,0,e.diameter*mm/2,(lens::BackPlane(e)-lens::FrontPlane(e))*mm/2,0,360*deg);
+  const auto cut=[&](double radius, double vertex, bool convex) {
+    if (radius==0) return;
+    auto* sphere=new G4Orb(name+"Sphere",std::abs(radius)*mm);
+    const G4ThreeVector position(0,0,(vertex+radius-centre)*mm);
+    if (convex) solid=new G4IntersectionSolid(name,solid,sphere,nullptr,position);
+    else solid=new G4SubtractionSolid(name,solid,sphere,nullptr,position);
+  };
+  cut(e.rFront,0,e.rFront>0);
+  cut(e.rBack,e.thickness,e.rBack<0);
+  return solid;
+}
 }
 
 DetectorConstruction::DetectorConstruction(geo::LayoutId layout)
-  : G4VUserDetectorConstruction(), fLayoutProfile(geo::BuildLayoutProfile(layout))
+  : G4VUserDetectorConstruction(), fLayoutProfile(geo::BuildLayoutProfile(layout,cygno::simulation::opticsV5))
 {
   auto half = fLayoutProfile.worldHalfSize;
   if (cygno::simulation::external) {
@@ -76,21 +96,17 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   fListCathodesPolyimide.clear(); fListCathodesCopper.clear(); fListGEMsCopper.clear(); fListGEMsPolyimide.clear();
   fListSupportRings.clear(); fListRingStrips.clear(); fListResistors.clear();
   fListLens.clear(); fListSensors.clear(); fListDetector.clear();
-  fMassMap = {{"CathodesPolyimide",0}, {"CathodesCopper",0}, {"RingSupports",0}, {"RingStrips",0}, {"Resistors",0},
-              {"GEMsCopper",0}, {"GEMsPolyimide",0}, {"Vessel",0}, {"Lens",0}, {"Sensors",0}};
-  if (cygno::simulation::copperCathode) {
-    fMassMap.erase("CathodesPolyimide");
-    fMassMap.erase("CathodesCopper");
-    fMassMap["Cathode"] = 0;
-  }
+  fOpticsLists.clear(); fExactVolumes.clear(); fMassMap.clear();
   fModuleLayout = fLayoutProfile.modules;
   fMaterials = DefineMaterials();
   auto* world = BuildWorld();
+  fInteriorLogical = fWorldLogical;
+  if (cygno::simulation::opticsV5) BuildOpticsVessel(); // mother of the module interiors
   BuildCathodes();
   BuildGEMs();
   BuildFieldCage();
-  BuildVessel();
-  BuildOptics();
+  if (cygno::simulation::opticsV5) BuildLobreOptics();
+  else { BuildVessel(); BuildOptics(); }
   BuildSensitiveGasVolumes();
   if (cygno::simulation::shield == "copper20") BuildShielding();
   if (cygno::simulation::shield == "water-tank") BuildWaterTank();
@@ -190,8 +206,15 @@ DetectorConstruction::Materials DetectorConstruction::DefineMaterials()
   CYGNO_gas->AddMaterial(He_gas, He_gas->GetDensity()/densityMix*100*perCent);
   CYGNO_gas->AddMaterial(CF4_gas, CF4_gas->GetDensity()/densityMix*100*perCent);
 
-  return {Air, Copper, Glass, PMMA, fusedSilica, Silicon, CYGNO_gas,
-          nist->FindOrBuildMaterial("G4_KAPTON")};
+  Materials materials{Air, Copper, Glass, PMMA, fusedSilica, Silicon, CYGNO_gas,
+                      nist->FindOrBuildMaterial("G4_KAPTON")};
+  if (cygno::simulation::opticsV5) {
+    materials.lensSilica = new G4Material("LensFusedSilica", 2.20 * g/cm3, 2);
+    materials.lensSilica->AddElement(nist->FindOrBuildElement("Si"), 1);
+    materials.lensSilica->AddElement(nist->FindOrBuildElement("O"), 2);
+    materials.polycarbonate = nist->FindOrBuildMaterial("G4_POLYCARBONATE");
+  }
+  return materials;
 }
 
 G4VPhysicalVolume* DetectorConstruction::BuildWorld()
@@ -206,14 +229,15 @@ G4VPhysicalVolume* DetectorConstruction::BuildWorld()
 G4VPhysicalVolume* DetectorConstruction::PlaceInModule(
     const geo::ModulePlacement& module, G4LogicalVolume* logical,
     const G4ThreeVector& localOffset, const G4String& namePrefix,
-    G4int localCopy, std::vector<G4String>& sourceNames)
+    G4int localCopy, std::vector<G4String>& sourceNames,
+    G4LogicalVolume* mother, G4RotationMatrix* rotation)
 {
-  // All module components remain direct World daughters, with no rotations or
-  // extra mother material. This one translation rule applies even to the optics.
+  // Interior components are daughters of World (v2-v4) or of the v5 vessel gas.
+  // Both are centred at the origin, so every translation here is global.
   const G4int copy = localCopy*fLayoutProfile.expectedModuleCount + module.id;
   const G4String name = namePrefix + "_" + std::to_string(copy);
-  auto* physical = new G4PVPlacement(nullptr, InGeant4Units(module.center)+localOffset,
-                                    logical, name, fWorldLogical, false, copy);
+  auto* physical = new G4PVPlacement(rotation, InGeant4Units(module.center)+localOffset,
+                                    logical, name, mother ? mother : fInteriorLogical, false, copy);
   sourceNames.push_back(name);
   return physical;
 }
@@ -354,6 +378,117 @@ void DetectorConstruction::BuildVessel()
   logical->SetVisAttributes(SolidColour(G4Colour(1,1,1,0.0)));
   fPhysicVessel = new G4PVPlacement(nullptr,{},logical,"Vessel",fWorldLogical,true,0);
   fMassMap["Vessel"] += logical->GetMass();
+}
+
+std::map<G4String,std::vector<G4String>> DetectorConstruction::GetSourceLists() const
+{
+  std::map<G4String,std::vector<G4String>> sources{
+    {"Cathode",fListCathode}, {"CathodesPolyimide",fListCathodesPolyimide}, {"CathodesCopper",fListCathodesCopper},
+    {"GEMsCopper",fListGEMsCopper}, {"GEMsPolyimide",fListGEMsPolyimide}, {"RingSupports",fListSupportRings},
+    {"RingStrips",fListRingStrips}, {"Resistors",fListResistors}, {"Lens",fListLens}, {"Sensors",fListSensors},
+    {"Vessel",{"Vessel"}}};
+  sources.insert(fOpticsLists.begin(),fOpticsLists.end());
+  for (auto it=sources.begin(); it!=sources.end();) {
+    if (it->second.empty()) it=sources.erase(it); else ++it;
+  }
+  return sources;
+}
+
+G4double DetectorConstruction::GetSourceVolume(const G4LogicalVolume* logical) const
+{
+  const auto exact = fExactVolumes.find(logical);
+  return exact == fExactVolumes.end() ? logical->GetSolid()->GetCubicVolume() : exact->second;
+}
+
+G4double DetectorConstruction::GetSourceMass(G4LogicalVolume* logical) const
+{
+  return fExactVolumes.count(logical) ? fExactVolumes.at(logical)*logical->GetMaterial()->GetDensity()
+                                      : logical->GetMass();
+}
+
+// v5: a copper box holds the gas box and one gas port per camera, so the copper
+// needs no boolean. Only the module drift volumes inside the gas are sensitive.
+void DetectorConstruction::BuildOpticsVessel()
+{
+  fVesselWidth=geo::vesselWall*mm;
+  const auto half=InGeant4Units(fLayoutProfile.vesselOuterHalfSize);
+  const auto wall=G4ThreeVector(fVesselWidth,fVesselWidth,fVesselWidth);
+  auto* box = new G4Box("Vessel",half.x(),half.y(),half.z());
+  auto* copper = new G4LogicalVolume(box,fMaterials.copper,"Vessel");
+  copper->SetVisAttributes(SolidColour(G4Colour(1,1,1,0.0)));
+  fPhysicVessel = new G4PVPlacement(nullptr,{},copper,"Vessel",fWorldLogical,false,0);
+  const auto inner=half-wall;
+  auto* gasBox = new G4Box("VesselGas",inner.x(),inner.y(),inner.z());
+  fInteriorLogical = new G4LogicalVolume(gasBox,fMaterials.gas,"VesselGas");
+  fInteriorLogical->SetVisAttributes(G4VisAttributes::GetInvisible());
+  new G4PVPlacement(nullptr,{},fInteriorLogical,"VesselGas",copper,false,0);
+
+  auto* portSolid = new G4Tubs("Port",0,geo::optics.portRadius*mm,fVesselWidth/2,0,360*deg);
+  auto* port = new G4LogicalVolume(portSolid,fMaterials.gas,"Port");
+  std::vector<G4String> ports; // no radioactive source or sensitive detector
+  PlaceAtCameras(port,"Port",geo::OpticsVesselHalfZ()-geo::vesselWall/2,ports,copper);
+  fExactVolumes[copper] = box->GetCubicVolume()-gasBox->GetCubicVolume()-ports.size()*portSolid->GetCubicVolume();
+  fMassMap["Vessel"] = GetSourceMass(copper);
+}
+
+// One copy per camera at |z| from each cathode; local +z always points from the GEMs to the sensor.
+void DetectorConstruction::PlaceAtCameras(G4LogicalVolume* logical, const G4String& name, G4double z,
+                                          std::vector<G4String>& placements, G4LogicalVolume* mother)
+{
+  static auto* mirrored = new G4RotationMatrix(CLHEP::HepRotationX(180*deg));
+  for (const auto& module : fModuleLayout)
+    for (G4int side=0; side<2; ++side)
+      for (G4int camera=0; camera<4; ++camera)
+        PlaceInModule(module,logical,
+            G4ThreeVector((camera%2 ? 1 : -1)*geo::optics.cameraX*mm,
+                          (camera/2 ? 1 : -1)*geo::optics.cameraY*mm,(side ? -1 : 1)*z*mm),
+            name,side*4+camera,placements,mother,side ? mirrored : nullptr);
+}
+
+void DetectorConstruction::BuildLobreOptics()
+{
+  // Each call adds one run of placements to its component. The sampler relies on
+  // the runs of one lens component following the order of lens::elements.
+  const auto place=[&](const G4String& component, G4LogicalVolume* logical, G4double z, G4double volume) {
+    fExactVolumes[logical]=volume;
+    auto& placements=fOpticsLists[component];
+    const auto before=placements.size();
+    PlaceAtCameras(logical,logical->GetName(),z,placements,fWorldLogical);
+    fMassMap[component]+=(placements.size()-before)*GetSourceMass(logical);
+  };
+  auto* window = new G4LogicalVolume(new G4Tubs("Window",0,geo::optics.windowRadius*mm,
+      geo::optics.windowThickness*mm/2,0,360*deg),fMaterials.pmma,"Window");
+  window->SetVisAttributes(SolidColour(G4Colour(.3,.8,1,.3)));
+  place("Windows",window,geo::LensFrontZ()-geo::optics.windowThickness/2,window->GetSolid()->GetCubicVolume());
+
+  const std::map<G4String,std::pair<G4Material*,G4Colour>> families{
+    {lens::silica,{fMaterials.lensSilica,G4Colour(.2,.4,1,.6)}},
+    {lens::pmma,{fMaterials.pmma,G4Colour(.2,.8,.3,.6)}},
+    {lens::polycarbonate,{fMaterials.polycarbonate,G4Colour(1,.6,.1,.6)}}};
+  for (const auto& element : lens::elements) {
+    const double centre=(lens::FrontPlane(element)+lens::BackPlane(element))/2;
+    const auto& [material,colour]=families.at(element.component);
+    auto* logical = new G4LogicalVolume(LensSolid(element,centre),material,G4String("Lens")+element.id);
+    logical->SetVisAttributes(SolidColour(colour));
+    place(element.component,logical,geo::LensFrontZ()+element.z+centre,lens::Volume(element)*mm3);
+  }
+
+  std::vector<G4double> z, inner, outer;
+  for (const auto& section : lens::barrel)
+    for (const double plane : {section.zStart,section.zEnd}) {
+      z.push_back(plane*mm); inner.push_back(section.innerRadius*mm); outer.push_back(section.outerRadius*mm);
+    }
+  auto* barrel = new G4LogicalVolume(new G4Polycone("LensBarrel",0,360*deg,z.size(),z.data(),inner.data(),outer.data()),
+                                     fMaterials.copper,"LensBarrel");
+  barrel->SetVisAttributes(SolidColour(G4Colour(.7,.4,.15,.15)));
+  place("LensBarrel",barrel,geo::LensFrontZ(),lens::BarrelVolume()*mm3);
+
+  fSensorWidth=d.sensorZ*mm;
+  auto* sensor = new G4LogicalVolume(new G4Box("Sensor",d.sensorX*mm/2,d.sensorY*mm/2,d.sensorZ*mm/2),
+                                     fMaterials.silicon,"Sensor");
+  sensor->SetVisAttributes(SolidColour(G4Colour(.3,.3,.3,1)));
+  PlaceAtCameras(sensor,"Sensor",geo::OpticsSensorZ(),fListSensors,fWorldLogical);
+  fMassMap["Sensors"] = fListSensors.size()*sensor->GetMass();
 }
 
 void DetectorConstruction::BuildShielding()

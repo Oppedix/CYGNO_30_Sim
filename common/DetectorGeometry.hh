@@ -79,6 +79,22 @@ constexpr double GEMOuterFaceZ() { return GEMInnerFaceZ() + GEMStackThickness();
 constexpr double LensOffsetZ() { return GEMOuterFaceZ() + module.lensDistanceFromGEMs; }
 constexpr double SensorOffsetZ() { return LensOffsetZ()+module.sensorDistanceFromLens; }
 
+// cygno-optics-v5: four Lobre lenses per side (LensPrescription.hh), one window each.
+// The vessel ends at the window, whose outer face touches the lens front vertex.
+struct OpticsDimensions {
+  double cameraX = 125 * millimetre; // offsets are +/-, one camera per GEM quadrant
+  double cameraY = 200 * millimetre;
+  double lensDistanceFromGEMs = 600 * millimetre; // to the L1 front vertex
+  double portRadius = 55 * millimetre;
+  double windowRadius = 60 * millimetre;
+  double windowThickness = 10 * millimetre;
+  double sensorDistanceFromLens = 350.45 * millimetre; // L1 front vertex to sensor front face
+};
+constexpr OpticsDimensions optics{};
+constexpr double LensFrontZ() { return GEMOuterFaceZ() + optics.lensDistanceFromGEMs; }
+constexpr double OpticsVesselHalfZ() { return LensFrontZ() - optics.windowThickness; }
+constexpr double OpticsSensorZ() { return LensFrontZ() + optics.sensorDistanceFromLens + module.sensorZ/2; }
+
 struct Point { double x, y, z; };
 struct Bounds { Point min, max; };
 // Complete module envelope, excluding the single shared vessel. Extremal parts
@@ -91,6 +107,11 @@ constexpr Bounds moduleEnvelope{
   {module.gemX/2+module.supportThickness,
    module.cathodeY/2+module.supportThickness+module.stripThickness+module.resistorY,
    SensorOffsetZ()+module.sensorZ/2}
+};
+// v5 optics stay inside the X/Y module bounds above; only the sensors move outwards.
+constexpr Bounds opticsModuleEnvelope{
+  {moduleEnvelope.min.x, moduleEnvelope.min.y, -OpticsSensorZ()-module.sensorZ/2},
+  {moduleEnvelope.max.x, moduleEnvelope.max.y, OpticsSensorZ()+module.sensorZ/2}
 };
 
 // Baseline current-layout constants. All profiles use the SAME module above.
@@ -183,13 +204,14 @@ constexpr Point vesselOuterHalfSize{
 constexpr double worldMargin = 50 * centimetre;
 // Enlarge only as needed; retain the previous minimum World half sizes.
 inline Point WorldHalfSize(const Point& vessel = vesselOuterHalfSize,
-                           const Point& span = moduleCenterHalfSpan) {
+                           const Point& span = moduleCenterHalfSpan,
+                           const Bounds& envelope = moduleEnvelope) {
   return {std::max(7000.0, std::max(vessel.x,
-            span.x+std::max(-moduleEnvelope.min.x,moduleEnvelope.max.x))+worldMargin),
+            span.x+std::max(-envelope.min.x,envelope.max.x))+worldMargin),
           std::max(1500.0, std::max(vessel.y,
-            span.y+std::max(-moduleEnvelope.min.y,moduleEnvelope.max.y))+worldMargin),
+            span.y+std::max(-envelope.min.y,envelope.max.y))+worldMargin),
           std::max(1500.0, std::max(vessel.z,
-            span.z+moduleEnvelope.max.z)+worldMargin)};
+            span.z+envelope.max.z)+worldMargin)};
 }
 
 // Runtime profile data, with no Geant4/ROOT dependency and no source policy.
@@ -203,7 +225,11 @@ struct LayoutProfile {
   Point vesselOuterHalfSize;
   Point worldHalfSize;
 };
-inline LayoutProfile BuildLayoutProfile(LayoutId id = LayoutId::Current5x5x3) {
+inline LayoutProfile BuildLayoutProfile(LayoutId id = LayoutId::Current5x5x3, bool opticsV5 = false) {
+  if (opticsV5 && id == LayoutId::Current5x5x3)
+    throw std::invalid_argument("cygno-optics-v5 requires a single-plane layout "
+        "(cygno-11x7-v1 or legacy-25x3); cygno-5x5x3-v1 has modules in front of the lenses");
+  const Bounds& envelope = opticsV5 ? opticsModuleEnvelope : moduleEnvelope;
   LayoutProfile profile{id, LayoutName(id), moduleCount, BuildModuleLayout(id), {}, {}, {}};
   profile.expectedModuleCount = static_cast<int>(profile.modules.size());
   const auto first = profile.modules.front().center;
@@ -214,16 +240,16 @@ inline LayoutProfile BuildLayoutProfile(LayoutId id = LayoutId::Current5x5x3) {
     centers.max = {std::max(centers.max.x,c.x), std::max(centers.max.y,c.y), std::max(centers.max.z,c.z)};
   }
   profile.occupiedEnvelope = {
-    {centers.min.x+moduleEnvelope.min.x, centers.min.y+moduleEnvelope.min.y, centers.min.z+moduleEnvelope.min.z},
-    {centers.max.x+moduleEnvelope.max.x, centers.max.y+moduleEnvelope.max.y, centers.max.z+moduleEnvelope.max.z}};
+    {centers.min.x+envelope.min.x, centers.min.y+envelope.min.y, centers.min.z+envelope.min.z},
+    {centers.max.x+envelope.max.x, centers.max.y+envelope.max.y, centers.max.z+envelope.max.z}};
   // All supported layouts are centered and symmetric. Preserve baseline
   // arithmetic order for the common shell and World, including optical clearance.
   const Point span{centers.max.x, centers.max.y, centers.max.z};
   profile.vesselOuterHalfSize = {
     span.x+module.cathodeX/2+2*vesselWall,
     span.y+module.cathodeY/2+2*vesselWall,
-    span.z+GEMOuterFaceZ()+2*vesselWall};
-  profile.worldHalfSize = WorldHalfSize(profile.vesselOuterHalfSize,span);
+    opticsV5 ? OpticsVesselHalfZ() : span.z+GEMOuterFaceZ()+2*vesselWall};
+  profile.worldHalfSize = WorldHalfSize(profile.vesselOuterHalfSize,span,envelope);
   return profile;
 }
 } // namespace geometry

@@ -23,16 +23,21 @@
 // * acceptance of all terms of the Geant4 Software license.          *
 // ********************************************************************
 //
-// Exact bulk sampling for the active box, cylinder and rectangular-shell solids.
+// Exact bulk sampling: direct for boxes, cylinders and rectangular shells, by
+// rejection for the v5 lens elements, barrels and vessel.
 #include "cygno/source/RadioactiveSourceSampler.hh"
 #include "cygno/geometry/DetectorConstruction.hh"
+#include "G4BooleanSolid.hh"
 #include "G4Box.hh"
 #include "G4DisplacedSolid.hh"
 #include "G4LogicalVolume.hh"
+#include "G4Polycone.hh"
+#include "G4VPhysicalVolume.hh"
 #include "G4SubtractionSolid.hh"
 #include "G4Tubs.hh"
 #include "G4Exception.hh"
 #include "Randomize.hh"
+#include "common/LensPrescription.hh"
 #include <cassert>
 #include <stdexcept>
 
@@ -70,7 +75,8 @@ G4ThreeVector RadioactiveSourceSampler::SampleLocal(G4VSolid* solid) {
     const double phi=lens->GetStartPhiAngle()+lens->GetDeltaPhiAngle()*G4UniformRand();
     point={radius*std::cos(phi),radius*std::sin(phi),
            (2*G4UniformRand()-1)*lens->GetZHalfLength()};
-  } else if (auto* frame=dynamic_cast<G4SubtractionSolid*>(solid)) {
+  } else if (auto* frame=dynamic_cast<G4SubtractionSolid*>(solid);
+             frame && dynamic_cast<G4Box*>(frame->GetConstituentSolid(0))) {
     const auto outer=BoxBounds(frame->GetConstituentSolid(0));
     auto inner=BoxBounds(frame->GetConstituentSolid(1));
     for (int axis=0; axis<3; ++axis) {
@@ -99,6 +105,14 @@ G4ThreeVector RadioactiveSourceSampler::SampleLocal(G4VSolid* solid) {
       if (choice<0) { selected=&slab; break; }
     }
     point=selected->Sample();
+  } else if (dynamic_cast<G4BooleanSolid*>(solid) || dynamic_cast<G4Polycone*>(solid)) {
+    // Lens elements and barrels are axially symmetric: use the bounding cylinder.
+    G4ThreeVector lo, hi;
+    solid->BoundingLimits(lo,hi);
+    do {
+      const double radius=hi.x()*std::sqrt(G4UniformRand()), phi=CLHEP::twopi*G4UniformRand();
+      point={radius*std::cos(phi),radius*std::sin(phi),lo.z()+(hi.z()-lo.z())*G4UniformRand()};
+    } while (solid->Inside(point)==kOutside);
   } else {
     throw std::runtime_error("Unsupported uniform-volume source solid: "+solid->GetName());
   }
@@ -120,18 +134,41 @@ SourcePoint RadioactiveSourceSampler::Sample(const G4String& component) {
   else if (component=="Sensors") elements=fDetector->GetSensorsList();
   else if (component=="Vessel") elements={"Vessel"};
   else if (component=="Gas") elements=fDetector->GetGasList();
+  else if (fDetector->GetOpticsLists().count(component)) elements=fDetector->GetOpticsLists().at(component);
   if (elements.empty()) {
     G4ExceptionDescription message;
     message << "Unknown or empty radioactive component: " << component;
     G4Exception("RadioactiveSourceSampler::Sample", "CYGNO_SOURCE", FatalException, message);
     return {};
   }
-  // Each family consists of equal-volume, same-material placements. Their
-  // uniform selection therefore gives uniform bulk contamination by mass.
-  const auto name=elements.at(static_cast<size_t>(G4UniformRand()*elements.size()));
+  // Placements within a run are identical, so a uniform choice is uniform in mass.
+  // A lens component has one run per element: choose the element by its volume first.
+  std::vector<double> volumes;
+  double total=0;
+  for (const auto& element : cygno::lens::elements)
+    if (component==element.component) { volumes.push_back(cygno::lens::Volume(element)); total+=volumes.back(); }
+  size_t run=0, runSize=elements.size();
+  if (!volumes.empty()) {
+    runSize/=volumes.size();
+    double choice=G4UniformRand()*total;
+    while (run+1<volumes.size() && (choice-=volumes[run])>=0) ++run;
+  }
+  const auto name=elements.at(run*runSize+static_cast<size_t>(G4UniformRand()*runSize));
   auto* volume=fDetector->GetVolumeStored()->GetVolume(name);
-  const auto local=SampleLocal(volume->GetLogicalVolume()->GetSolid());
-  // Current components are direct World daughters. Geant4's OBJECT transform
-  // maps local to mother/world coordinates, including any placement rotation.
+  auto* logical=volume->GetLogicalVolume();
+  const auto insideDaughter=[logical](const G4ThreeVector& point) {
+    for (size_t i=0; i<logical->GetNoDaughters(); ++i) {
+      const auto* daughter=logical->GetDaughter(i);
+      if (daughter->GetLogicalVolume()->GetSolid()->Inside(
+            daughter->GetObjectRotationValue().inverse()*(point-daughter->GetObjectTranslation()))!=kOutside)
+        return true;
+    }
+    return false;
+  };
+  // Only the v5 vessel has daughters (gas and ports); they are not vessel copper.
+  G4ThreeVector local;
+  do local=SampleLocal(logical->GetSolid()); while (insideDaughter(local));
+  // Every mother is World or centred on it without rotation, so Geant4's OBJECT
+  // transform maps local to world coordinates, including any placement rotation.
   return {volume->GetObjectRotationValue()*local+volume->GetObjectTranslation(),volume};
 }

@@ -65,7 +65,6 @@
 
 int main(int argc,char** argv) {
   // Select the immutable layout before Geant4 initializes (before macro execution).
-  // Existing `rdecay01 macro [workers]` invocations still select the current layout.
   auto layout = cygno::geometry::LayoutId::Current5x5x3;
   std::vector<std::string> positional;
   bool layoutSpecified = false;
@@ -78,9 +77,9 @@ int main(int argc,char** argv) {
     for (int i=1; i<argc; ++i) {
       const std::string arg = argv[i];
       if (arg == "--help") {
-        std::cout << "Usage: rdecay01 [macro [workers]] [--mode internal|external] [--shield none|copper20|water-tank] [--layout legacy-25x3|cygno-5x5x3-v1|cygno-11x7-v1] [--output-mode raw|compact|both] [--model cygno-copper-cathode-v4]\n";
+        std::cout << "Usage: rdecay01 [macro [workers]] [--mode internal|external] [--shield none|copper20|water-tank] [--layout legacy-25x3|cygno-5x5x3-v1|cygno-11x7-v1] [--output-mode raw|compact|both] [--model cygno-optics-v5]\n";
         std::cout << "Default detector model in both modes: " << cygno::simulation::defaultDetectorModel
-                  << " (solid copper cathode; PMMA GEM cores). Historical v2/v3 require explicit selection.\n";
+                  << " (Lobre lenses behind windowed copper vessel; solid copper cathode; PMMA GEM cores). v2/v3/v4 require explicit selection.\n";
         std::cout << "External shield default: water-tank; --shield copper20 selects the 20 cm copper box; internal mode is unshielded.\n";
         return 0;
       }
@@ -107,7 +106,9 @@ int main(int argc,char** argv) {
       } else positional.push_back(arg);
     }
     cygno::simulation::Configure(mode, shieldSpecified ? shield : mode=="external" ? "water-tank" : "none", model);
-    cygno::geometry::RequireShieldFits(cygno::geometry::BuildLayoutProfile(layout), cygno::simulation::shield);
+    // v5 is single-plane; earlier models keep their omitted-layout default.
+    if (!layoutSpecified && cygno::simulation::opticsV5) layout = cygno::geometry::LayoutId::Cygno11x7;
+    cygno::geometry::RequireShieldFits(cygno::geometry::BuildLayoutProfile(layout,cygno::simulation::opticsV5), cygno::simulation::shield);
     if (positional.size() > 2) throw std::invalid_argument("Expected macro and optional worker count");
     if (positional.size() == 2) {
       std::size_t end = 0;
@@ -123,7 +124,7 @@ int main(int argc,char** argv) {
             << " detector_model=" << cygno::simulation::DetectorModel() << " source_model=" << cygno::simulation::SourcePolicy() << "\n";
   if (cygno::simulation::external)
     std::cout << "CYGNO_EXTERNAL radius_mm " << std::setprecision(17)
-              << cygno::geometry::SourceRadiusMm(cygno::geometry::BuildLayoutProfile(layout),cygno::simulation::shield) << "\n"
+              << cygno::geometry::SourceRadiusMm(cygno::geometry::BuildLayoutProfile(layout,cygno::simulation::opticsV5),cygno::simulation::shield) << "\n"
               << "CYGNO_EXTERNAL geometry_hash " << cygno::build::externalGeometryHash << "\n";
   G4UIExecutive* ui = nullptr;
   if (positional.empty()) {

@@ -13,7 +13,7 @@ struct SourcePoint {
 class RadioactiveSourceSampler {
  public:
   explicit RadioactiveSourceSampler(DetectorConstruction* detector) : fDetector(detector) {}
-  // Uniform bulk sampling; no rejection or surface-depth approximation.
+  // Uniform bulk sampling; no surface-depth approximation.
   static G4ThreeVector SampleLocal(G4VSolid* solid);
   SourcePoint Sample(const G4String& component);
  private:

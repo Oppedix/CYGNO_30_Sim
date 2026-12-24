@@ -17,7 +17,7 @@
 #include <stdexcept>
 
 int main(int argc, char** argv) try {
-  if (argc<3) throw std::runtime_error("Usage: geometry_quantities output.tsv LAYOUT [geometry.json] [--model MODEL] [--mode internal|external] [--gas-bkg yes|no]; default model: cygno-copper-cathode-v4");
+  if (argc<3) throw std::runtime_error("Usage: geometry_quantities output.tsv LAYOUT [geometry.json] [--model MODEL] [--mode internal|external] [--gas-bkg yes|no]; default model: cygno-optics-v5");
   std::string model=cygno::simulation::defaultDetectorModel, mode="internal", geometryPath, gasBkg="no";
   int next=3;
   if (next<argc && std::string(argv[next]).rfind("--",0)!=0) geometryPath=argv[next++];
@@ -29,22 +29,15 @@ int main(int argc, char** argv) try {
     (option=="--model" ? model : option=="--mode" ? mode : gasBkg)=argv[next++];
   }
   if ((gasBkg!="no" && gasBkg!="yes") ||
-      (gasBkg=="yes" && (mode!="internal" || model!="cygno-copper-cathode-v4")))
-    throw std::runtime_error("--gas-bkg yes|no requires internal v4 when enabled");
+      (gasBkg=="yes" && (mode!="internal" || (model!="cygno-copper-cathode-v4" && model!="cygno-optics-v5"))))
+    throw std::runtime_error("--gas-bkg yes|no requires internal v4 or v5 when enabled");
   cygno::simulation::Configure(mode, "none", model);
   const auto layout=cygno::geometry::ParseLayoutId(argv[2]);
   CLHEP::HepRandom::setTheEngine(new CLHEP::RanecuEngine);
   CLHEP::HepRandom::setTheSeed(12345);
   DetectorConstruction detector(layout);
   detector.Construct();
-  std::map<G4String,std::vector<G4String>> sources{
-    {"Cathode",detector.GetCathodeList()}, {"CathodesPolyimide",detector.GetCathodesPolyimideList()}, {"CathodesCopper",detector.GetCathodesCopperList()}, {"GEMsCopper",detector.GetGEMsCopperList()},
-    {"GEMsPolyimide",detector.GetGEMsPolyimideList()}, {"RingSupports",detector.GetRingsSupportList()},
-    {"RingStrips",detector.GetRingStripstList()}, {"Resistors",detector.GetResistorList()},
-    {"Lens",detector.GetLensList()}, {"Sensors",detector.GetSensorsList()}, {"Vessel",{"Vessel"}}};
-  for (auto it=sources.begin(); it!=sources.end();) {
-    if (it->second.empty()) it=sources.erase(it); else ++it;
-  }
+  auto sources=detector.GetSourceLists();
   std::ofstream out(argv[1]);
   if (!out) throw std::runtime_error("Cannot write quantities file");
   out << std::setprecision(17)
@@ -53,7 +46,7 @@ int main(int argc, char** argv) try {
       << "\n# source-policy: " << cygno::simulation::SourcePolicy() << '\n'
       << "# compiled-source-hash: " << cygno::build::sourceHash << '\n'
       << "# geometry-hash: " << cygno::build::geometryHash << '\n'
-      << "# provenance: actual source placements; sum of logical GetMass()/kg and list size\n"
+      << "# provenance: actual source placements; sum of source volume times density, and list size\n"
       << "component\tmass_kg\tpieces\tgeometry_material\tdensity_g_cm3\tvolume_mm3\n";
   if (sources.size()!=detector.GetComponentMasses().size())
     throw std::runtime_error("Source and mass keys differ");
@@ -79,8 +72,8 @@ int main(int argc, char** argv) try {
       const auto next=logical->GetMaterial()->GetName();
       if (!material.empty() && material!=next) throw std::runtime_error("Mixed-material source list");
       material=next;
-      mass+=logical->GetMass();
-      volume+=logical->GetSolid()->GetCubicVolume();
+      mass+=detector.GetSourceMass(logical);
+      volume+=detector.GetSourceVolume(logical);
       density=logical->GetMaterial()->GetDensity();
     }
     if (mass<=0 || (source.first!="Gas" && std::abs(mass-detector.GetComponentMasses().at(source.first))>1e-12*mass))
