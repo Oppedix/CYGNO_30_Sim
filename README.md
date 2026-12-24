@@ -68,6 +68,6 @@ Open `cutflow.md` and `figure7.5.png` in the output directory.
 | use the older model, v4 | [v4](docs/V4.md) |
 | find an old report | [history](docs/history/README.md), [older code](legacy/README.md) |
 
-**Not validated yet.** No complete campaign of the present model (v5) with U238 and Th232 has been run, and there is
-no rate with the water tank. The results so far test the software; they are not a background prediction
+**No v5 result yet.** Complete campaigns exist only for the older model, v4 ([results](docs/VALIDATION.md#what-has-been-tested)).
+The v5 runs so far test the software; they are not a background prediction
 ([status](docs/VALIDATION.md#what-is-still-unproven)).

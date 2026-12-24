@@ -41,10 +41,12 @@ followed, which need not be the parent.
 - For cut 2 only the first position in the first gas volume counts. Exactly 20 mm passes.
 - For cut 4 the other group may be anywhere in the gas, inside or outside the fiducial volume. Exactly
   10 mm passes. Different events are never compared.
+- 1 ns is the default. **Our production results use 10,000 ns** (`--coincidence-ns 10000`), for internal and external:
+  use the same value to compare with them.
 - Cut 4 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
 
 **Limits of cuts 3 and 4.** 1 ns and 10 mm are assumptions for a feasibility study, not the
-resolution of the detector. In U238 and Th232 chains cut 4 [rejects too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
+resolution of the detector. In U238 and Th232 chains cut 4 [rejects about 1% too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
 Coincidences between independent decays are neglected, because we expect a low rate. Two separate deposits that end up in the same group and the same gas volume
 cannot be told apart. A real electron from a solar neutrino may also cross two volumes, so both
 cuts must be tested on the signal too.

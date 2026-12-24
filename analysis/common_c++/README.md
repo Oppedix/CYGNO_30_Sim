@@ -29,8 +29,7 @@ c++ -O3 -std=c++17 -ffp-contract=off analysis/common_c++/AnalyzeCompactCampaign.
 - Compile again after you change the ROOT version or update the code.
 - Keep `-ffp-contract=off` and never add `-ffast-math`: the results are compared bit by bit with
   the Python version.
-- Tested versions: 6.40.04 (Mac), and 6.30.02 (Linux, GCC 11.4) before the external and v5 parts were
-  added. ROOT may change the JSON reader in other versions; then [run the tests](../../docs/VALIDATION.md#run-the-tests).
+- Tested versions: 6.40.04 (Mac), and 6.30.02 (Linux, GCC 11.4) before the v5 part was added. ROOT may change the JSON reader in other versions; then [run the tests](../../docs/VALIDATION.md#run-the-tests).
 
 ## Run
 
@@ -59,7 +58,7 @@ An external campaign or join:
 | `CAMPAIGN` | directory of a **complete, unpacked** campaign; internal: `compact` only, external: `compact` or `both` |
 | `NEW_OUTPUT` | a directory that does not exist yet, outside the campaign |
 | `--scenario FILE` | the 12 [lens and window activities](../../docs/SOURCES.md#scenarios). Required for internal v5; refused for external and older models |
-| `--coincidence-ns VALUE` | time window of [cut 4](../../docs/ANALYSIS.md#cuts); default 1 ns |
+| `--coincidence-ns VALUE` | time window of [cut 4](../../docs/ANALYSIS.md#cuts); default 1 ns, our production results use 10000 |
 
 The campaign is not changed. Exit code 0 is success, 1 is an error with a message. The output is
 first written to `NEW_OUTPUT.partial` and renamed at the end; after a failure, delete that

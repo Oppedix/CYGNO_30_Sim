@@ -82,6 +82,11 @@ Pipes and gas tanks are not in the geometry.
 
 ## Status
 
-C14 has been run only on a Mac, with 100 decays per output mode. Rn222 stops with
-[PART122](KNOWN_ISSUES.md#radioactive-decay-stops-on-macos-part122) on a Mac; no complete campaign with gas
-has been run yet.
+One complete campaign has been run, at CNAF with v4 and 1 million decays per contribution (cut 4 with 10,000 ns):
+
+| Groups per year | No cut | After all cuts |
+|---|---:|---:|
+| C14 | 71,400 | 55,600 |
+| Rn222 | 4,600 | 2,270 |
+
+None has been run with v5. On a Mac, Rn222 stops with [PART122](KNOWN_ISSUES.md#radioactive-decay-stops-on-macos-part122).

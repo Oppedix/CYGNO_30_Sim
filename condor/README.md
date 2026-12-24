@@ -7,9 +7,9 @@ How to run campaigns as jobs on the CNAF Tier1 queue (HTCondor).
   ([section 6](#6-internal-campaigns)). For large internal campaigns use a
   [cluster node](../internal/README.md#5-on-a-cluster-node) instead.
 
-> **Not yet run on the real queue.** The site commands work for another CYGNO production;
-> our scripts have only been tested offline. Start with one small job and read
-> [open questions](#open-questions) first.
+> **Status.** In December 2026, 500 external v4 jobs of 2 × 10⁸ gammas ran on CE 2 with these scripts, and all
+> results were restored and joined. Internal and v5 jobs have not been tried: start with one small job
+> and read [what we know and do not know](#what-we-know-and-do-not-know) first.
 
 You need **two terminals**, and must not mix them:
 
@@ -72,12 +72,16 @@ check the old campaign, do not join it.
 What you should know:
 
 - Names and seeds are reserved before the site is contacted. A used name or seed is refused.
-- If a submission fails or the answer is unclear, the script stops. Jobs already sent go on.
+- The site sometimes refuses one submission (for example `Failed to securely exchange session key`).
+  If a submission fails or the answer is unclear, the script stops. Jobs already sent go on.
   **Look at the queue before you send anything again**, and never delete a reservation.
 - For each job, `$CYGNO_SUBMISSIONS/NAME/` keeps `request.txt` (seed, S3 destination),
   `submission.log` (site answer with the job number) and `logs/G4_NAME/`. The `.json`
   files there contain **upload links that work without a password: never share or commit them**.
 - You can close the terminal and the laptop after the submission.
+- Look for **held** jobs after every batch. If the queue lost their `worker-assets.tar`, releasing them does not help:
+  cancel them and submit replacements with new names and seeds. The queue shows the jobs of all CYGNO users;
+  touch only your own.
 - Do not submit neutrons: the config uses the water tank
   ([why not](../external/docs/PHYSICS.md#neutrons)).
 
@@ -119,9 +123,10 @@ with a random last directory, is in `request.txt`:
 `s3://cygno-sim/Users/goppedis/SolarNu/NAME/RANDOM/`. Other users must set `CYGNO_S3_PREFIX` to their own
 directory before they submit.
 
-For another production, such files appeared in the Jupyter workspace below
-`/jupyter-workspace/cnaf-storage/cygno-sim/`. Check that **both** files are there, then
-restore from that path. If they are not, download them with an S3 client that already has
+The files appear in the Jupyter workspace below `/cnaf/cygno-sim/` a minute or two after the job ends. Check that **both**
+are there, then restore from that path to the **private disk**: this storage cannot rename directories, so
+restoring into it fails. Reading 500 archives took about 45 minutes.
+If the files are not there, download them with an S3 client that already has
 access:
 
 ```bash
@@ -181,16 +186,18 @@ That v4 campaign took about 91 CPU hours, and its longest contribution 12.4 h. F
 decays this gives about 3 CPU hours, and less than one hour on 8 CPUs. **v5 has 33 contributions
 instead of 22 and has not been measured.**
 
-## Open questions
+## What we know and do not know
 
-Check these with the first small job:
+From the external jobs of December 2026:
 
-- **Python on the worker.** The site loads Python 3.9, which is too old. Our worker looks for
-  3.10 or newer, also in `/usr/bin`. We do not know if the image has it.
-- **Worker image.** The default is `cygno-wn_v2.4.sif`, an old one. Another image can be
-  chosen with `CYGNO_WORKER_IMAGE`.
-- **Size of the files.** The frozen archive contains 2.1 GB of Geant4 data and travels with
-  every job. The upload limit of the site is unknown; check the size of a 10⁹-gamma output.
-- **Limits of the site.** We can only ask for CPUs. The limits on time, memory and disk are
-  unknown, and so is whether 8 CPUs are accepted. Our own limits (30 days external, 7 days per internal contribution) do not extend that of the site.
-  The disk must hold the frozen files twice (packed and unpacked) and the campaign twice.
+- The default worker image has Python 3.10.12 in `/usr/bin`, which our worker finds by itself.
+- The frozen archive, with 2.1 GB of Geant4 data, is accepted with every job.
+- A job used about 225 MB of memory. One water-tank gamma took about 180 µs, twice as long as on the Jupyter machine.
+
+Still unknown, so check it with the first small job:
+
+- whether 8 CPUs are accepted for internal jobs, and the limits of the site on time, memory and disk. Our own limits
+  (30 days external, 7 days per internal contribution) do not extend them. The disk must hold the frozen files
+  twice (packed and unpacked) and the campaign twice;
+- whether the upload accepts files of several GB, as internal jobs need. Another image can be chosen with
+  `CYGNO_WORKER_IMAGE`.

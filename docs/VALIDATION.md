@@ -78,9 +78,15 @@ use the ROOT file of a failed job.
 
 - **v5, 24 December 2026**, Mac, Geant4 11.4.2, ROOT 6.40.04: K40 decays in place of every isotope in
   all 33 contributions, analysed with both scenarios, as a software test. External: 2 million gammas with the water tank (no hits) and 100,000 without shield (471 groups).
-- **Preflight**: passes on the private Linux machine (Ubuntu 22.04, GCC 11.4, serial Geant4 11.3.1); this
-  was reported by its user and is not in our records. It fails on the Macs.
-- **ROOT 6.30.02**: the internal v4 analysis passed in the official Linux image.
+- **v4 at CNAF, December 2026** (Ubuntu 22.04, serial Geant4 11.3.1, ROOT 6.30.02): two complete campaigns, analysed with a
+  10,000 ns window in cut 4. They also passed the preflight, the queue, the join and the analysis on Linux.
+
+  | Groups per year | No cut | 20 mm fiducial | Single volume | All cuts |
+  |---|---:|---:|---:|---:|
+  | Internal, without gas, 3 million decays per contribution | 91,300 | 7,240 | 5,740 | 3,140 |
+  | External gammas behind the water tank, 10¹¹ gammas (1839 groups) | 1,690,000 | 790,000 | 652,000 | 585,000 |
+
+- The preflight fails on the Macs.
 
 Dated reports are in the [history](history/README.md).
 
@@ -88,10 +94,10 @@ Dated reports are in the [history](history/README.md).
 
 - **No v5 U238 or Th232 chain has been simulated yet**, so there is no v5 background prediction. The first
   complete v5 campaign on Linux is still to do.
-- There is no external rate with the water tank: the runs so far are too small.
+- There is no v5 rate with the water tank either; only v4 has been run with enough gammas.
 - No neutron campaign has been completed on a Mac, and none was run with the water tank.
-- The external and v5 parts of the analyzer have not been compiled with ROOT 6.30.02.
-- The [CNAF queue scripts](../condor/README.md) have never run on the real queue.
+- The v5 part of the analyzer has not been compiled with ROOT 6.30.02.
+- Internal and v5 campaigns have not been run on the [CNAF queue](../condor/README.md); external v4 ones have.
 
 Passing tests show that the software does what we intended. They do not show that the activities, the
 flux or the geometry are right; see [known issues](KNOWN_ISSUES.md).

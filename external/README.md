@@ -49,11 +49,12 @@ python3 external/study/simulate.py --config external/config/hall-c-gamma-2026-pr
 
 10⁶ gammas are only **0.34 s** of exposure with the water tank and 0.79 s without
 it, so real statistics need billions of gammas: run several campaigns with
-different seeds and [join them](merge/README.md). Two million gammas through the water
-gave no hit at all.
+different seeds and [join them](merge/README.md). With v4, 10¹¹ gammas through the water
+(500 jobs) gave only 1839 groups.
 
-Each campaign stops after `timeout_seconds` of its config, 3600 s; at about 30 µs per
-gamma that is 10⁸ gammas. For longer runs, copy the config, raise that value and
+Each campaign stops after `timeout_seconds` of its config, 3600 s. One gamma
+through the water tank takes about 30 µs on a Mac, 85 µs on the CNAF Jupyter machine and 180 µs on
+the CNAF queue, so that is 10⁸, 4 × 10⁷ and 2 × 10⁷ gammas. For longer runs, copy the config, raise that value and
 pass your copy with `--config`.
 
 **Neutrons**: use `hall-c-neutron-wulandari-proxy.json`, only with `--shield copper20`
