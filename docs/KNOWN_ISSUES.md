@@ -6,14 +6,14 @@ What does not work, and which assumptions a result depends on.
 
 ## Radioactive decay stops on macOS (PART122)
 
-On the Macs we tried (Apple Silicon), Geant4 stops with the fatal error **PART122** when it simulates the Th232, Bi212 or
-Rn222 chain: it registers the same nucleus twice.
+On the Macs we tried (Apple Silicon), Geant4 stops with the fatal error **PART122** when it simulates the U238, Th232,
+Bi212 or Rn222 chain: it registers the same nucleus twice. The two U238 preflight tests pass only because they are very short.
 
 - Seen with Geant4 11.3.1 and 11.4.2, also in a serial build, and in the unmodified Geant4 example without our
   geometry. So it is not caused by our code.
 - **Consequence**: the preflight fails and no internal campaign can start on a Mac. K40 jobs, C14 and external gammas work.
-- **What to do**: run on Linux. The four chains passed on Ubuntu 22.04 with GCC 11.4 and serial Geant4 11.3.1. This holds for
-  that machine; it does not prove that every Linux works.
+- **What to do**: run on Linux. The four chains passed on Ubuntu 22.04 with GCC 11.4 and serial Geant4 11.3.1. Other
+  Linux machines are not tested.
 - Do not work around it by changing the decay data or by using the ROOT file of a stopped job.
 
 To reproduce it, run `validation/macros/known_bi212_failure.mac`, or `validation/external_decay_probe.cc` without our geometry.
@@ -23,6 +23,18 @@ The [dated evidence](history/study-results/finalization.json) is in the history.
 
 An external neutron run with the copper box stopped with the same error, in the decay of a nucleus made by capture in copper.
 Try a small neutron campaign on the production machine first.
+
+## Times in the U238 and Th232 chains
+
+Geant4 adds the times of all decays of a chain, and the first one takes billions of years. At about 10²⁶ ns a stored
+time can only change in steps of **seconds to minutes** (2 to 70 s in a test with U238). Two consequences:
+
+- [Cut 4](ANALYSIS.md#cuts) compares times within 1 ns. Two different decays of one chain that are seconds apart can get the
+  same time, and are then rejected as if they were simultaneous. This happened in 2 of 23 simulated Th234 → Pa234 pairs.
+- Fast pairs like Bi214 → Po214 (0.2 ms) always look simultaneous.
+
+So the rate after cut 4 is too low for U238 and Th232, by an amount we have not measured. Cuts 1 to 3 do not use times. K40, C14,
+Rn222 and external runs are not affected.
 
 ## Assumptions on the materials
 

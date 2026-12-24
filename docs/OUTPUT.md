@@ -45,7 +45,7 @@ its job worked; the status does.
 ## Campaign identity
 
 A campaign stores the checksums of the code, the two executables, the Geant4 version and datasets, the
-config and the matrix. When you resume, all of them must be the same, so that no result mixes two versions.
+config and the matrix; an internal one also the Python version and the Geant4, ROOT and library variables of the terminal. When you resume, all of them must be the same, so that no result mixes two versions.
 
 This includes **every file of the checkout**: a commit, an edited documentation page or a new file
 that Git does not ignore is enough to refuse a resume. So keep outputs outside the checkout, and do not update it during a
@@ -54,8 +54,8 @@ second checkout) or start a new campaign. The commit is in `campaign.json`.
 
 ## Trees
 
-All energies are in MeV, positions in mm (detector coordinates) and times in ns. Every key must include
-`EventNumber`.
+All energies are in MeV, positions in mm (detector coordinates) and times in ns. To match rows of two
+trees, use `EventNumber` together with `GroupIndex` or `ParticleID`.
 
 **In all modes**, one row each:
 
@@ -65,6 +65,8 @@ All energies are in MeV, positions in mm (detector coordinates) and times in ns.
 | `RunAccounting` | `RunID`, `RequestedEvents`, `GeneratedPrimaries`, `ProcessedEvents`, `AbortedEvents`. Normalize with `GeneratedPrimaries` |
 | `OutputMetadata` | `OutputFormat`, `OutputSchemaVersion` (1), `TimingDefinition`, `CompactProcessingVersion` |
 | `SimulationMetadata` | external only: `Mode`, `Shielding`, `PhysicsList`, `SourceHash`, `ExternalGeometryHash`, `SourceRadius_mm` |
+
+`GeometryHash` is the same for every shield: compare `Shielding` and `SourceRadius_mm` too.
 
 **`raw`**: tree `Hits`, one row per step in the drift gas, also for steps without energy.
 
@@ -77,7 +79,7 @@ All energies are in MeV, positions in mm (detector coordinates) and times in ns.
 | `EnergyDeposit` | energy left in this step |
 | `VolumeNumber` | [drift volume](GEOMETRY.md#names-and-copy-numbers) |
 | `ProcessType` | the process that **created** the track, not that of the step |
-| `Nucleus` | the last nucleus that Geant4 followed; not always the parent |
+| `Nucleus` | the last nucleus that Geant4 followed; not always the parent. Empty in external runs |
 
 **`compact`**: four trees.
 
@@ -93,7 +95,8 @@ All energies are in MeV, positions in mm (detector coordinates) and times in ns.
 - `x_first`, `y_first`, `z_first` and `FirstHitTime_ns` belong to the first step of the group in that volume, even if
   it left no energy. They are not averages.
 - A parent may be missing from `Tracks`, if it never entered the gas.
-- Times are counted from the start of the event. Different events have no time relation.
+- Times are counted from the start of the event. Different events have no time relation. After a very long decay they are
+  [not precise](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
 
 For example, all compact files of a run by hand:
 

@@ -26,7 +26,7 @@ N simulated particles are therefore N / rate seconds of exposure. For the gamma 
 | copper box, or none | 4672.48 | 2.743 × 10⁶ | 1.262 × 10⁶ | 792.4 s |
 
 The radius encloses the whole shield plus 100 mm; without shield it is the copper-box
-radius, so the two see the same flux. Between the sphere and the shield there is only
+radius, so the two have the same number of gammas per second. Between the sphere and the shield there is only
 air. The analyzer reads the radius from the campaign.
 
 ## Gamma spectrum and flux
@@ -67,7 +67,8 @@ radioactivity in the rock:
 |---|---|---|---|---|---|---|
 | Flux [10⁻⁶ cm⁻² s⁻¹] | 0.24 | 0.93 | 0.91 | 0.15 | 0.03 | 2.26 |
 
-- These are totals per bin. We take a constant density inside each wide bin, which
+- They are **calculated**, with scattering in the hall, not measured, and depend on the humidity of the rock.
+- They are totals per bin. We take a constant density inside each wide bin, which
   describes thermal neutrons and their capture in copper poorly.
 - The paper does not say if the flux is scalar or a surface current. We assume
   **scalar**. If this is wrong, the rate changes by a **factor 4**.
@@ -76,7 +77,7 @@ radioactivity in the rock:
 - **We do not run neutrons with the water tank.** About 2 m of water should slow down
   and capture nearly all of them, so a direct simulation would give no hits. This is an
   expectation, not a result. An estimate needs biasing or a simulation in stages. The
-  copper box does not slow neutrons down.
+  copper box is a poor neutron moderator.
 - Nuclear recoils are in raw output but not in compact output, so they are not in any
   analysed spectrum. Only electrons, for example from capture gammas, are counted.
 

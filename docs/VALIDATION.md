@@ -39,7 +39,7 @@ for it: real C14 and Rn222 decays, with `CYGNO_GAS_TRANSPORT_BUILD` (it fails on
 | `external_v5_*`, `external_*` | shield sizes and materials, no overlaps, flux on the sphere (position, angle, energy), recoil nuclei not stopped |
 | `detector_v4`, `geometry`, `layout_*`, `source_and_mass*`, `acrylic_geometry` | the same for v4 and older models |
 | `uniform_volume`, `chain_boundaries`, `long_lived_decay` | uniform sources in every shape; chains stop and continue where they should |
-| `transport`, `compact_transport` | raw, compact and both agree; number of events; several runs |
+| `transport`, `test_compact.py` | raw, compact and both agree; number of events; several runs |
 | `simulation_python`, `study_runner`, `test_workflow.py`, `test_offline.py` | the runner: resume, failures, refused changes, archives |
 | `test_topology.py`, `test_external.py`, `test_external_merge.py`, `test_gas.py` | the ROOT analyzer against the independent Python version, count by count and bin by bin |
 | `test_root_compatibility.py`, `test_parity.py`, `source_matrix`, `analysis` | the older ROOT programs give the same |
@@ -76,8 +76,8 @@ use the ROOT file of a failed job.
 
 ## What has been tested
 
-- **v5, 24 December 2026**, Mac, Geant4 11.4.2, ROOT 6.40.04: K40 decays from all 33 contributions, analysed with
-  both scenarios. External: 2 million gammas with the water tank (no hits) and 100,000 without shield (471 groups).
+- **v5, 24 December 2026**, Mac, Geant4 11.4.2, ROOT 6.40.04: K40 decays in place of every isotope in
+  all 33 contributions, analysed with both scenarios, as a software test. External: 2 million gammas with the water tank (no hits) and 100,000 without shield (471 groups).
 - **Preflight**: passes on the private Linux machine (Ubuntu 22.04, GCC 11.4, serial Geant4 11.3.1); this
   was reported by its user and is not in our records. It fails on the Macs.
 - **ROOT 6.30.02**: the internal v4 analysis passed in the official Linux image.

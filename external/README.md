@@ -22,7 +22,7 @@ are in [physics](docs/PHYSICS.md).
 
 ## 1. Small test
 
-Without shield, so that something reaches the gas (about 20 s):
+Without shield, so that something reaches the gas (about 20 s, mostly start-up and checks):
 
 ```bash
 cd "$CYGNO_SRC"
@@ -43,7 +43,7 @@ python3 external/study/simulate.py --config external/config/hall-c-gamma-2026-pr
 
 | Option | Meaning |
 |---|---|
-| `--primaries N` | number of gammas; the config has 1000 |
+| `--primaries N` | number of gammas, at most 2,147,483,647; the config has 1000 |
 | `--shield`, `--model`, `--seed` | replace the value in the config |
 | `--output-mode compact` | smallest output; `both` also keeps every step ([formats](../docs/OUTPUT.md)) |
 
@@ -87,9 +87,8 @@ To send many campaigns to the CNAF queue, see the [queue guide](../condor/README
 
 ## 5. Archive and move
 
-Pack the whole campaign, never only the ROOT file. This writes the archive and its
-checksum. It also adds a file to the campaign, so pack **before** you
-[join](merge/README.md), not after:
+Pack the whole campaign, not only the ROOT file, and do it **before** you
+[join](merge/README.md), because packing adds a file to the campaign:
 
 ```bash
 python3 condor/campaign_transfer.py pack "$CYGNO_RUNS/external-test" "$CYGNO_RUNS/external-test.tar"

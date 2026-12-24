@@ -31,7 +31,7 @@ Turn, zoom and hide parts in a window (use `external` instead of `internal` for 
 visuals/view.sh BUILD internal
 ```
 
-Make all pictures and the materials page again (about one minute). This build also needs the [tests](../docs/VALIDATION.md#run-the-tests) (`-DBUILD_TESTING=ON`), and the [Python packages](../docs/SETUP.md#python-packages) must be active:
+Make all pictures and the materials page again (about one minute). This build must be the viewer build with `-DBUILD_TESTING=ON` and without `--target`, and the [Python packages](../docs/SETUP.md#python-packages) must be active:
 
 ```bash
 python3 visuals/make_visuals.py --build BUILD

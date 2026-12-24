@@ -7,7 +7,8 @@ the ROOT program that turns it into spectra.
 
 There are two kinds of simulation, with the same detector and the same program:
 
-- **[Internal](internal/README.md)**: radioactivity of the detector parts, 33 contributions (35 with the gas).
+- **[Internal](internal/README.md)**: radioactivity of the detector parts. One simulation for each isotope chain in each
+  part: 33 contributions (35 with the gas).
 - **[External](external/README.md)**: gammas from the LNGS hall, with the detector in a water tank.
 
 > **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**

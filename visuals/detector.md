@@ -40,7 +40,7 @@ Copper strips inside a thin acrylic sheet, with one chain of resistors on top.
 
 ![Field-cage thicknesses](images/field-cage-section.png)
 
-The field cage exactly as a particle leaving the drift gas meets it: 35 µm of copper, then 75 µm of acrylic, on all four sides.
+The field cage exactly as a particle leaving the drift gas meets it: 35 µm of copper where there is a strip, then 75 µm of acrylic, on all four sides.
 
 ## GEMs
 

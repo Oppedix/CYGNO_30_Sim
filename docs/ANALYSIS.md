@@ -20,7 +20,8 @@ method of Samuele's thesis:
 - For each gas volume it touches, a group stores the total energy, and the position and time of its
   **first** step.
 
-The spectra use groups that end as e− or e+; alpha groups are counted but not plotted. The energy
+The spectra use groups labelled e− or e+. An alpha with its ionization electrons stays an alpha group, which is
+stored but not plotted. The energy
 is the sum over the gas volumes of the group.
 
 A group is **not** a track, an interaction or a decay. One decay often gives several groups, so the rates are
@@ -43,7 +44,8 @@ followed, which need not be the parent.
 - Cut 4 removes events like a gamma that scatters twice, but it does not prove a Compton scatter.
 
 **Limits of cuts 3 and 4.** 1 ns and 10 mm are assumptions for a feasibility study, not the
-resolution of the detector. Two separate deposits that end up in the same group and the same gas volume
+resolution of the detector. In U238 and Th232 chains cut 4 [rejects too much](KNOWN_ISSUES.md#times-in-the-u238-and-th232-chains).
+Coincidences between independent decays are neglected, because we expect a low rate. Two separate deposits that end up in the same group and the same gas volume
 cannot be told apart. A real electron from a solar neutrino may also cross two volumes, so both
 cuts must be tested on the signal too.
 
@@ -73,7 +75,8 @@ window; do not sum the bins.
 Contributions are summed after scaling. They have different scales, so sum rates, not counts, and compute
 efficiencies from rates. The error of a rate is √counts × scale. It does **not** include the
 uncertainties of activities, flux or geometry, and it treats groups of one decay as independent,
-which they are not.
+which they are not. With zero counts the
+program gives 0 ± 0: this is not a limit, the sample is only too small.
 
 ## Categories in the plots
 

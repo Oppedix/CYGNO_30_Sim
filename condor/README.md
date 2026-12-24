@@ -15,7 +15,7 @@ You need **two terminals**, and must not mix them:
 
 | Terminal | Prepare it with | Used for |
 |---|---|---|
-| **build** | the [setup of the private workspace](../docs/SETUP.md#private-linux-machine-and-cnaf) | section 1, analysis |
+| **build** | the [setup of the private workspace](../docs/SETUP.md#private-linux-machine-and-cnaf) | sections 1, 4 and 5 |
 | **submit** | a **new** CYGNO Jupyter terminal in Tier1 mode (`cygno_htc -t`); do not source `activate.sh` and do not run `cygno_setup` | submitting and watching jobs |
 
 ## 1. Freeze the program once (build terminal)
@@ -32,7 +32,7 @@ cmake -S . -B "$CYGNO_BUILD" -DCMAKE_BUILD_TYPE=Release -DGeant4_DIR="$Geant4_DI
   -DWITH_GEANT4_UIVIS=OFF -DBUILD_TESTING=OFF
 cmake --build "$CYGNO_BUILD" --target rdecay01 geometry_quantities -j2
 export CYGNO_ASSETS="$G4LAB/condor-assets"     # a new directory, outside the checkout
-export CYGNO_TIMEOUT_SECONDS=2592000           # limit of our runner: 30 days
+export CYGNO_TIMEOUT_SECONDS=2592000           # our limit for external jobs: 30 days
 bash condor/prepare_condor_assets.sh
 (cd "$CYGNO_ASSETS" && sha256sum -c submission-assets.sha256)
 ```
@@ -112,11 +112,12 @@ save the output of `cygno_htc -f`.
 
 Fix the cause, freeze a new directory if needed, and submit with a **new name and seed**.
 
-## 4. Get the results
+## 4. Get the results (build terminal)
 
 Each job uploads `NAME.tar` and `NAME.tar.sha256`: the complete campaign. The destination,
 with a random last directory, is in `request.txt`:
-`s3://cygno-sim/Users/goppedis/SolarNu/NAME/RANDOM/`.
+`s3://cygno-sim/Users/goppedis/SolarNu/NAME/RANDOM/`. Other users must set `CYGNO_S3_PREFIX` to their own
+directory before they submit.
 
 For another production, such files appeared in the Jupyter workspace below
 `/jupyter-workspace/cnaf-storage/cygno-sim/`. Check that **both** files are there, then
@@ -137,10 +138,11 @@ python3 condor/campaign_transfer.py restore /path/to/NAME.tar "$CYGNO_RUNS/NAME"
 If it fails, it leaves a `.partial` directory for inspection. Delete the archive only after
 a successful restore.
 
-## 5. Join and analyse
+## 5. Join and analyse (build terminal)
 
 [Join](../external/merge/README.md) the restored campaigns by name, not with a wildcard,
-then analyse the join as [one campaign](../external/README.md#6-analyse).
+then analyse the join as [one campaign](../external/README.md#6-analyse). The join needs the
+[Python packages](../docs/SETUP.md#python-packages).
 
 ```bash
 members=(); for i in 01 02 03 04 05 06 07 08 09; do
@@ -190,5 +192,5 @@ Check these with the first small job:
 - **Size of the files.** The frozen archive contains 2.1 GB of Geant4 data and travels with
   every job. The upload limit of the site is unknown; check the size of a 10⁹-gamma output.
 - **Limits of the site.** We can only ask for CPUs. The limits on time, memory and disk are
-  unknown, and so is whether 8 CPUs are accepted. Our 30 days do not extend the site limit.
+  unknown, and so is whether 8 CPUs are accepted. Our own limits (30 days external, 7 days per internal contribution) do not extend that of the site.
   The disk must hold the frozen files twice (packed and unpacked) and the campaign twice.

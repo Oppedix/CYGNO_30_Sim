@@ -16,7 +16,7 @@ python3 external/merge/merge.py --output "$CYGNO_RUNS/external-gamma-water-joine
 
 The join is a small directory with a `campaign.json` that holds the **absolute paths** of
 its members. No ROOT data are copied and the members are not changed. **Do not move, edit,
-pack or delete the members.** If you must, make a new join afterwards.
+pack, delete or run the members again.** If you must, make a new join afterwards.
 
 To check a join, with all checksums, and with `--full` also every event relation:
 

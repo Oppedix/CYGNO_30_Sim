@@ -62,7 +62,7 @@ modules in v5, 0.4 kg between the GEMs, and the gas in the ports.
 
 - For C14 this matters little: about 56 kg are behind the GEMs, whose three foils stop its electrons.
   The rest, between the foils and beside the field cage, is neglected.
-- For Rn222 the gammas from this gas are **missing**, although it is more gas than in the drift volumes.
+- For Rn222 the gammas and energetic electrons from this gas are **missing**, although it is more gas than in the drift volumes.
 
 Pipes and gas tanks are not in the geometry.
 
@@ -82,6 +82,6 @@ Pipes and gas tanks are not in the geometry.
 
 ## Status
 
-C14 runs on every machine we tried. Rn222 stops with
+C14 has been run only on a Mac, with 100 decays per output mode. Rn222 stops with
 [PART122](KNOWN_ISSUES.md#radioactive-decay-stops-on-macos-part122) on a Mac; no complete campaign with gas
 has been run yet.

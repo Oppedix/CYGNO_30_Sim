@@ -3,8 +3,8 @@
 How to get the code, set the paths and build the simulation and the analyzer.
 Every other page uses the variables defined here.
 
-You need Git, CMake ≥ 3.16, a C++17 compiler, Geant4 11 with its datasets (G4NDL
-too, for neutrons) and Python ≥ 3.10. The simulation writes ROOT files through
+You need Git, CMake ≥ 3.16, a C++17 compiler, Python ≥ 3.10 and Geant4 (tested: 11.3.1
+and 11.4.2) with **all** its datasets, also G4NDL and G4CHANNELING. The simulation writes ROOT files through
 Geant4 and does not need CERN ROOT. The analysis needs CERN ROOT and not Geant4.
 
 ## Variables
@@ -18,6 +18,7 @@ Geant4 and does not need CERN ROOT. The analysis needs CERN ROOT and not Geant4.
 | `CYGNO_ANALYSIS_RUNS` | parent directory of the analysis results |
 
 Keep builds and results outside the checkout: the runners refuse to write inside it.
+Run all commands of the guides from `$CYGNO_SRC`.
 Choose one of the two environments below, then [build](#build).
 
 ## Your own Mac or Linux workstation
@@ -63,12 +64,13 @@ export CYGNO_SRC="$G4LAB/projects/CYGNO_30_Sim"
 export CYGNO_BUILD="$G4LAB/build/cygno-common-11.3.1-linux"
 export CYGNO_RUNS="$G4LAB/runs"
 export CYGNO_ANALYSIS_BIN="$G4LAB/build/root-analysis"
-export CYGNO_ANALYSIS_RUNS="$G4LAB/runs"
+export CYGNO_ANALYSIS_RUNS="$G4LAB/analysis"
 mkdir -p "$CYGNO_RUNS" "$CYGNO_ANALYSIS_BIN" "$CYGNO_ANALYSIS_RUNS"
 ```
 
 At CNAF, campaigns live on the storage mount. The mount is for storage only: keep
-the checkout, the builds and the analysis results in the private workspace.
+the checkout, the builds and the analysis results in the private workspace. To send jobs to the
+queue, see the [CNAF queue guide](../condor/README.md).
 
 ```bash
 export CYGNO_RUNS=/cnaf/cygno-sim/Users/goppedis/SolarNu
@@ -84,8 +86,6 @@ If it exists, check `git status` first, then `git pull --ff-only`.
 **Do not update or edit a checkout while one of its campaigns is running or may
 need a resume**: a campaign can only continue with exactly the files it started
 with ([why](OUTPUT.md#campaign-identity)).
-
-To send jobs to the CNAF queue, see the [CNAF queue guide](../condor/README.md).
 
 ## Build
 

@@ -65,14 +65,14 @@ The campaign is not changed. Exit code 0 is success, 1 is an error with a messag
 first written to `NEW_OUTPUT.partial` and renamed at the end; after a failure, delete that
 directory and try again.
 
-With two scenarios the simulated counts are identical. Only the scales of the 12 open
-contributions change.
+With two scenarios the simulated counts are identical. Only the scales of the 12 lens and
+window contributions change.
 
 ## Output files
 
 | File | Content |
 |---|---|
-| `cutflow.md` | **start here**: counts, rates and efficiencies after each cut, per contribution and category |
+| `cutflow.md` | **start here**: counts, rates and efficiencies after each cut, per contribution and category, for all energies. The last table adds E > 10 keV and 10–400 keV |
 | `figure7.5` | spectrum without cuts |
 | `figure7.6` | after the 20 mm fiducial cut |
 | `figure_multivolume_veto` | after the single-volume cut |
@@ -124,9 +124,8 @@ It **trusts the content of the ROOT files** and does not compute their checksums
 - internal: restoring an [archive](../../internal/README.md#6-archive-and-move) checks everything;
 - external: `python3 external/merge/merge.py --output JOIN --verify --full`, or restoring an archive.
 
-It takes the masses and gas positions from the campaign, never from the code of today. So the
-analyzer of today can read campaigns of an older checkout, if their activities are the current
-ones. A campaign cannot be changed to another model or matrix; simulate again.
+Masses and gas positions come from the campaign, so older campaigns can still be analysed if their
+activities have not changed. A campaign cannot be changed to another model or matrix; simulate again.
 
 ## Change the analysis
 

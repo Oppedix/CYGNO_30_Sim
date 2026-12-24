@@ -7,7 +7,7 @@ A **campaign** is one directory with one job per **contribution**. A contributio
 is one isotope chain in one part, for example `Windows_K40`. The default detector
 (`cygno-optics-v5`, layout `cygno-11x7-v1`) has **33 contributions**, or 35 with
 the gas isotopes C14 and Rn222. The parts and activities are in
-[sources](../docs/SOURCES.md).
+[sources](../docs/SOURCES.md). The detector stands in air, without water tank or copper box.
 
 > **Design assumption: ALL copper parts (vessel, lens barrels, cathodes, GEM skins, field-cage strips) are radiopure electroformed copper (EFCu), 0.131 uBq/kg U238 and 0.034 uBq/kg Th232, from thesis Table 7.1; this is not an assay of CYGNO parts, and K40 and cosmogenic activation (e.g. Co60) are not included.**
 
@@ -66,7 +66,7 @@ python3 study/simulate.py --config config/study/cygno-11x7-v5.json \
 | `--only ID ...` | runs only these contributions; you can add the others later |
 | `--archive` | also writes `internal-v5.tar.gz` and its checksum |
 
-Exit code: 0 all contributions complete, 2 some missing, 1 error, 130 interrupted.
+Exit code: 0 all contributions complete, 2 some missing (1 with `--archive`), 1 error, 130 interrupted.
 Pass the [gates before production](../docs/VALIDATION.md#gates-before-production) first.
 
 ## 4. Resume
@@ -76,8 +76,9 @@ Pass the [gates before production](../docs/VALIDATION.md#gates-before-production
 - **A job failed?** The others continue. Read `jobs/ID/attempt-NNNN/simulation.log`,
   then repeat the command with `--retry-failed`.
 - **The preflight failed?** Fix the environment and start a new campaign.
-- `--jobs` may change when you resume. Everything else must be identical: options,
-  code, build, datasets. Otherwise use a new directory ([why](../docs/OUTPUT.md#campaign-identity)).
+- Only `--jobs`, `--only`, `--retry-failed` and `--archive` may change. Other options, code, build and
+  environment must be identical: use a terminal prepared in the same way, **without** ROOT or the Python
+  packages if they were not active before. Otherwise start a new campaign ([why](../docs/OUTPUT.md#campaign-identity)).
 
 Nothing is overwritten: each try has its own `attempt-NNNN` directory.
 

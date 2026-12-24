@@ -57,15 +57,15 @@ LensPC and Windows. You give it to the [analyzer](../analysis/common_c++/README.
 
 | Component | [`measured`](../config/study/scenarios/measured.json) | Sample | [`optimistic`](../config/study/scenarios/optimistic.json) | Source |
 |---|---|---|---|---|
-| LensSilica | <6.2e-4 / <3.3e-4 / (8 ± 4)e-3 | Heraeus Spectrosil disks, HPGe GeMPI4 | <1.86e-5 / <9.338e-7 / 1.6775e-5 | Heraeus quartz, [nEXO Table 6.1][lens] |
+| LensSilica | <6.2e-4 / <3.3e-4 / (8 ± 4)e-3 | Heraeus Spectrosil disks, HPGe GeMPI4 | <1.86e-5 / <9.338e-7 / 1.6775e-5 | Heraeus quartz, U and Th 90% CL limits, [nEXO Table 6.1][lens] |
 | LensPMMA | (1.5 ± 0.4)e-3 / (1.0 ± 0.3)e-3 / <1.6e-2 | PMMA PCI DDT113 | 9.05e-6 / 5.05e-6 / 7.12e-5 | as RingSupports |
 | LensPC | (7 ± 2)e-4 / (3 ± 1)e-4 / (7 ± 2)e-3 | TECANAT DDT8896 | 9.05e-6 / 5.05e-6 / 7.12e-5 | **assumption**: the PMMA values; we found no assay of ultra-pure polycarbonate |
 | Windows | as LensPMMA | PMMA PCI DDT113 | as LensPMMA | as RingSupports |
 
 [lens]: https://arxiv.org/abs/1805.11142v2
 
-In `measured`, the assay gives several isotopes of each chain. We take the tightest value for the
-whole chain: Ra226 for U238 and Th228 for Th232.
+In `measured`, the assay gives several isotopes of each chain. For the whole chain we take
+the value of Ra226 (U238) and of Th228 (Th232), the tightest ones.
 
 **To add a scenario**, copy one of the two files, change `scenario_id` and the values, and say where
 each value comes from. The file must have exactly these 12 entries.
@@ -118,7 +118,7 @@ Get a complete macro from the runner with `--list` or `--macros-dir`
 
 - **Whole chains.** U238 and Th232 are followed to stable lead in one event, with every daughter at
   the activity of the parent (secular equilibrium). This is an assumption: the assays do not prove
-  it. K40 is a single decay. Rn222 stops before Pb210.
+  it. K40 is a single decay. Rn222 stops before Pb210. The U235 chain is not simulated.
 - **No time limit.** By default Geant4 11 does not let very long-lived nuclei decay. The macros raise the limit
   (`thresholdForVeryLongDecayTime 1.0e+60 year`). This is a technical setting, not an exposure time.
 - **Recoil nuclei stop where they are born** (charge above 2). Alpha particles, electrons and

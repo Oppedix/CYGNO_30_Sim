@@ -25,8 +25,8 @@ Where things are in the code, what happens in one event, and what to edit for th
    (`DetectorConstruction`) and runs the macro.
 2. `PrimaryGeneratorAction` creates one particle. Internal: a nucleus at a point chosen by
    `RadioactiveSourceSampler`. External: a gamma or neutron on the sphere, from the Geant4 particle source.
-3. Geant4 follows all particles. `TrackingAction` stops recoil nuclei (internal mode only), ends chains at the wanted
-   nucleus and remembers the last nucleus.
+3. Geant4 follows all particles. In internal mode `TrackingAction` stops recoil nuclei, ends chains at the
+   wanted nucleus and remembers the last nucleus.
 4. For every step in a drift volume, `SensitiveDetector` makes one `StepRecord`. In raw mode it is written; in
    compact mode `CompactAccumulator` adds it to a [group](ANALYSIS.md#groups).
 5. At the end of the event the last group is written. At the end of the run `RunAction` writes the metadata and prints the
@@ -37,24 +37,25 @@ Around this, the runner (`study/simulate.py` or `external/study/simulate.py`) wr
 
 ## Change recipes
 
-After every change in C++ or in the geometry, rebuild and run the [tests](VALIDATION.md#run-the-tests); `ctest -R NAME`
-below means only the tests with that name. Results made
-before cannot be mixed with new ones: start new campaigns.
+After every change in C++ or in the geometry, rebuild and run the [tests](VALIDATION.md#run-the-tests); below,
+`ctest -R NAME` means only the tests with that name. Run a Python test such as `tests/test_v5.py` with
+`python3 -m unittest discover -s tests -p test_v5.py`. Results made before the change cannot be mixed
+with new ones: start new campaigns.
 
 | To change | Edit | Then |
 |---|---|---|
-| a dimension of the module, camera or vessel | `common/DetectorGeometry.hh` | update [GEOMETRY.md](GEOMETRY.md); make the pictures again; `ctest -R v5` |
+| a dimension of the module, camera or vessel | `common/DetectorGeometry.hh` | update the expected numbers in `validation/optics_checks.cc` and `validation/layout_profiles.cc` (these tests fail on purpose) and [GEOMETRY.md](GEOMETRY.md); make the pictures again; `ctest -R v5` |
 | a lens element or the barrel | `common/LensPrescription.hh` | the same |
-| a material | the materials in `src/geometry/DetectorConstruction.cc`; the expected material in `study/source_matrix.py` | update the colours in `visuals/drawing.py`; make the pictures again; `ctest -R v5` |
+| a material | the materials in `src/geometry/DetectorConstruction.cc`; the expected material in `study/source_matrix.py` and `AnalyzeCompactCampaign.cpp` | update the colours in `visuals/drawing.py`; make the pictures again; `ctest -R v5` |
 | a lens or window activity | copy a file in `config/study/scenarios/` | analyse again; **no new simulation** |
-| a fixed activity | `config/study/cygno-radioassay-v5.json`; the same value in `study/source_matrix.py` and, for copper and GEM cores, in `AnalyzeCompactCampaign.cpp`, which check it | update [SOURCES.md](SOURCES.md); make the pictures again; new campaign |
+| a fixed activity | `config/study/cygno-radioassay-v5.json`; the same value in `study/source_matrix.py` and, for copper and GEM cores, in `AnalyzeCompactCampaign.cpp`, which check it. There is **one value per material, not per part**: copper changes everywhere, in v4 too. The matrix also stores where the value comes from, and this must match | update [SOURCES.md](SOURCES.md); make the pictures again; new campaign |
 | a source component | `src/geometry/DetectorConstruction.cc` (list of placements), `src/source/RadioactiveSourceSampler.cc` if the shape is new, the matrix, `study/source_matrix.py`, the analyzer | update SOURCES.md; `ctest -R v5`; `tests/test_v5.py` |
 | a layout | `BuildModuleLayout` in `common/DetectorGeometry.hh`, `LAYOUT_MODULE_COUNTS` in `study/source_matrix.py`, a new config | update GEOMETRY.md; `ctest -R layout`. Give it a new name. Modules cannot be rotated |
-| a shield | `common/ExternalGeometry.hh`, `src/geometry/DetectorConstruction.cc` | update [PHYSICS.md](../external/docs/PHYSICS.md); `ctest -R external` |
+| the size of a shield | `common/ExternalGeometry.hh` | update [PHYSICS.md](../external/docs/PHYSICS.md); `ctest -R external` |
 | the hall flux or spectrum | copy a file in `external/config/`, with a new `id` | `tests/test_external.py`; new external campaign |
 | an analysis cut | section 5 and `fillEvent` in `analysis/common_c++/AnalyzeCompactCampaign.cpp`, and the same rule in `analysis/common/topology.py` or `spectra.py` | update [ANALYSIS.md](ANALYSIS.md); `tests/test_topology.py`, `tests/test_external.py`; analyse again |
 | the pictures or the materials page | `visuals/make_visuals.py`, `visuals/materials.py` | `python3 visuals/make_visuals.py --build BUILD` |
 | a documentation page | the page; each fact is written in one place only, other pages link to it | `python3 -m unittest discover -s tests -p test_docs.py` |
 
-If you change the meaning of a model (geometry, materials or activities) and others already have results with it, give the
-new version a new name, as was done from v4 to v5.
+These recipes change v5 itself. If others already have v5 results, make a new model instead, as was done from v4 to v5: its name must
+be added in `common/SimulationMode.hh`, `study/source_matrix.py`, `external/study/config.py` and `AnalyzeCompactCampaign.cpp`.
